@@ -129,3 +129,31 @@ def test_telegram_client_sends_correct_params(monkeypatch):
     assert json.loads(calls[-1][1]["reply_markup"]) == {"inline_keyboard": [[{"text": "❌", "callback_data": "rm:1"}]]}
     tg.set_commands([("add", "New alert")])
     assert calls[-1][0] == "setMyCommands"
+
+
+def test_webhook_formats_and_forwards():
+    import json
+    import urllib.request
+
+    from alertbot import webhook
+
+    got = []
+    srv = webhook.start(0, "s3cret", got.append)
+    port = srv.server_address[1]
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # talk to localhost directly
+
+    def post(path, body):
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=body.encode(), method="POST")
+        try:
+            return opener.open(req, timeout=5).status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    try:
+        assert post("/tv/s3cret", json.dumps({"ticker": "BTCUSDT", "price": "41000", "action": "buy"})) == 200
+        assert post("/tv/s3cret/", "RSI crossed 30 on ETH") == 200
+        assert post("/tv/wrong", "hack") == 404
+    finally:
+        srv.shutdown()
+    assert got == ["🟢 Alert: BTCUSDT\nAction: buy\nPrice: 41000", "📈 Alert\nRSI crossed 30 on ETH"]
+    assert webhook.format_alert('{"foo": 1}') == '📈 Alert\n{"foo": 1}'
