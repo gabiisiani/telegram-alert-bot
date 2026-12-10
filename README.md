@@ -1,0 +1,64 @@
+# Telegram Alert Bot
+
+![Tests](https://github.com/gabiisiani/telegram-alert-bot/actions/workflows/tests.yml/badge.svg)
+
+A Telegram bot that alerts you when a stock or crypto price crosses your level, moves sharply, or shows up in the news. Each user has their own alerts. Runs on any small server with Docker, or as a systemd service.
+
+```
+/add AAPL above 200          🔺 AAPL is 201.35 (+1.2% today)
+/add BTC-USD below 40000        Your alert: above 200.00
+/add TSLA move 5 repeat
+/list   → tap ❌ to remove
+/news add Nvidia             📰 Nvidia: <headline> <link>
+```
+
+## Features
+
+- **Price alerts:** above / below a level, or a daily move of X%
+- **One-time or repeating** alerts, with a cooldown so repeats don't spam
+- **News alerts** by keyword (Google News RSS), each headline sent once, no flood of old news when you add a keyword
+- **Inline buttons** to remove alerts, and a `/` command menu set up automatically
+- **Multi-user** with per-chat alerts, plus an optional allowlist (`ALLOWED_CHAT_IDS`)
+- **SQLite** storage, survives restarts
+- **Resilient:** retries dropped connections, timeouts, rate limits; keeps running through outages
+- **Pluggable prices:** Yahoo Finance by default; swap in any provider with a `quotes(symbols)` method
+- **Tested** offline (pytest) and runs in CI
+
+## Run locally
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env        # paste your bot token from @BotFather
+pytest
+python run.py
+```
+
+## Deploy on a server
+
+**Docker** (recommended):
+```bash
+cp .env.example .env   # add the token
+docker compose up -d --build
+docker compose logs -f
+```
+
+**systemd** (no Docker): see [`deploy/alertbot.service`](deploy/alertbot.service).
+
+## Customize
+
+| Want | Where |
+|---|---|
+| New command | `alertbot/commands.py` → `handle()` |
+| New alert type (volume spike, RSI…) | `alertbot/checker.py` → `triggered()` |
+| Different data source (broker API, exchange) | `alertbot/prices.py`: class with `quotes(symbols)` |
+| Post to a channel instead of private chats | set the channel ID as the chat in `store.add_alert` |
+| Check more often | `CHECK_INTERVAL` in `.env` |
+
+## Notes
+
+Yahoo Finance data (via yfinance) is intended for personal use. For a commercial product, plug in a licensed data provider. Alerts are information, not financial advice.
+
+## License
+
+MIT

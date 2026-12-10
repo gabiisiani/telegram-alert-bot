@@ -1,0 +1,78 @@
+"""Main loop: answer commands, check prices every CHECK_INTERVAL, check news every NEWS_INTERVAL."""
+import logging
+import time
+
+from . import checker, commands, news
+from .config import Config, load
+from .prices import YahooProvider
+from .store import Store
+from .telegram import Telegram
+
+log = logging.getLogger("alertbot")
+
+
+def process_update(u: dict, store, provider, tg, allowed: set[str]) -> None:
+    if "callback_query" in u:
+        cq = u["callback_query"]
+        chat_id = str(cq["message"]["chat"]["id"])
+        if allowed and chat_id not in allowed:
+            return
+        result = commands.handle_button(store, chat_id, cq.get("data", ""))
+        tg.answer_callback(cq["id"], result)
+        tg.send(chat_id, result)
+        return
+
+    msg = u.get("message") or {}
+    chat_id = str(msg.get("chat", {}).get("id", ""))
+    text = msg.get("text", "")
+    if not chat_id or not text:
+        return
+    if allowed and chat_id not in allowed:
+        log.info("ignored chat %s", chat_id)
+        return
+    reply = commands.handle(store, provider, chat_id, text)
+    if reply:
+        tg.send(chat_id, reply.text, reply.buttons)
+
+
+def run(cfg: Config, provider=None) -> None:
+    store, provider, tg = Store(cfg.db_path), provider or YahooProvider(), Telegram(cfg.token)
+    tg.set_commands(commands.MENU)
+    log.info("Bot running. Send /help in Telegram. Ctrl+C to stop.")
+    offset, next_price, next_news = None, 0.0, 0.0
+
+    def send(chat_id, text):
+        try:
+            tg.send(chat_id, text)
+        except Exception as e:
+            log.warning("send to %s failed: %s", chat_id, e)
+
+    while True:
+        try:
+            for u in tg.updates(offset, timeout=20):
+                offset = u["update_id"] + 1
+                try:
+                    process_update(u, store, provider, tg, cfg.allowed_chats)
+                except Exception as e:
+                    log.exception("update failed: %s", e)
+        except Exception as e:
+            status = getattr(getattr(e, "response", None), "status_code", None)
+            if status == 401:
+                raise SystemExit("Telegram rejected TELEGRAM_BOT_TOKEN (401). Check .env.")
+            log.warning("Telegram unreachable (%s), retrying in 15 s", status or e.__class__.__name__)
+            time.sleep(15)
+
+        now = time.time()
+        if now >= next_price:
+            n = checker.run(store, provider, send, cfg.cooldown_minutes)
+            if n:
+                log.info("%d alert(s) fired", n)
+            next_price = now + cfg.check_interval
+        if now >= next_news:
+            news.run(store, send)
+            next_news = now + cfg.news_interval
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    run(load())

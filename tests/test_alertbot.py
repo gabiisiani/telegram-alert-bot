@@ -1,0 +1,97 @@
+"""Offline tests: commands, alert checking, news dedupe, update routing."""
+from alertbot import bot, checker, commands, news
+from alertbot.prices import FakeProvider, Quote
+from alertbot.store import Store
+
+PRICES = FakeProvider({"AAPL": Quote(210.0, 200.0), "BTC-USD": Quote(39000.0, 42000.0), "TSLA": Quote(250.0, 249.0)})
+
+
+def fresh():
+    return Store(":memory:")
+
+
+def test_add_list_remove():
+    s = fresh()
+    r = commands.handle(s, PRICES, "1", "/add aapl above 200")
+    assert r.text == "✅ Alert #1: AAPL above 200.00 (one-time)"
+    assert "repeats" in commands.handle(s, PRICES, "1", "/add BTC-USD below 40,000 repeat").text
+    assert "can't find a price" in commands.handle(s, PRICES, "1", "/add NOPE above 1").text
+    assert commands.handle(s, PRICES, "1", "/add AAPL sideways 5").text.startswith("Format:")
+    lst = commands.handle(s, PRICES, "1", "/list")
+    assert "#1 AAPL above 200.00" in lst.text and "#2 BTC-USD below 40,000.00 🔁" in lst.text
+    assert lst.buttons == [[("❌ Remove #1 AAPL", "rm:1")], [("❌ Remove #2 BTC-USD", "rm:2")]]
+    assert commands.handle(s, PRICES, "2", "/list").text.startswith("No alerts")       # other users see nothing
+    assert commands.handle(s, PRICES, "2", "/remove 1").text == "No alert #1 in your list."
+    assert commands.handle(s, PRICES, "1", "/remove #1").text == "🗑 Removed alert #1."
+    assert commands.handle_button(s, "1", "rm:2") == "🗑 Removed alert #2."
+    assert commands.handle(s, PRICES, "1", "hello") is None
+
+
+def test_price_and_help():
+    s = fresh()
+    assert commands.handle(s, PRICES, "1", "/price btc-usd").text == "BTC-USD: 39,000.00 (-7.14% today)"
+    assert "/add AAPL above 200" in commands.handle(s, PRICES, "1", "/start@MyBot").text
+
+
+def test_checker_one_shot_and_repeat_with_cooldown():
+    s, sent = fresh(), []
+    s.add_alert("1", "AAPL", "above", 205)                 # fires, then deleted
+    s.add_alert("1", "AAPL", "above", 300)                 # not reached
+    s.add_alert("2", "BTC-USD", "below", 40000, repeat=True)
+    s.add_alert("2", "TSLA", "move", 5)                    # moved only 0.4%
+    send = lambda chat, text: sent.append((chat, text))  # noqa: E731
+
+    assert checker.run(s, PRICES, send, cooldown_minutes=60, now=1000) == 2
+    assert sent[0] == ("1", "🔺 AAPL is 210.00 (+5.00% today)\nYour alert: above 205.00\n(one-time alert, now removed)")
+    assert sent[1][0] == "2" and "🔻 BTC-USD is 39,000.00" in sent[1][1]
+    assert [a["value"] for a in s.alerts("1")] == [300]
+    assert checker.run(s, PRICES, send, cooldown_minutes=60, now=1000 + 30 * 60) == 0   # inside cooldown
+    assert checker.run(s, PRICES, send, cooldown_minutes=60, now=1000 + 61 * 60) == 1   # repeats after it
+
+
+def test_move_alert():
+    s, sent = fresh(), []
+    s.add_alert("1", "BTC-USD", "move", 5)
+    checker.run(s, PRICES, lambda c, t: sent.append(t), now=1)
+    assert sent and sent[0].startswith("⚡ BTC-USD is 39,000.00 (-7.14% today)")
+
+
+def test_news_first_check_is_silent_then_only_new_headlines():
+    s, sent = fresh(), []
+    assert "Watching news" in commands.handle(s, PRICES, "1", "/news add Nvidia").text
+    assert "Already watching" in commands.handle(s, PRICES, "1", "/news add Nvidia").text
+    feed = [[{"title": "Old A", "link": "a"}, {"title": "Old B", "link": "b"}],
+            [{"title": "New C", "link": "c"}, {"title": "Old A", "link": "a"}],
+            [{"title": "D", "link": "d"}, {"title": "E", "link": "e"}]]          # all-new batch must still send
+    fetch = lambda kw: feed.pop(0)  # noqa: E731
+    send = lambda chat, text: sent.append(text)  # noqa: E731
+    assert news.run(s, send, fetch) == 0
+    assert news.run(s, send, fetch) == 1 and sent == ["📰 Nvidia: New C\nc"]
+    assert news.run(s, send, fetch) == 2
+
+
+def test_news_rss_parse():
+    xml = """<rss><channel><item><title>Big news</title><link>https://n/1</link><source>Reuters</source></item>
+             </channel></rss>"""
+    assert news.parse(xml) == [{"title": "Big news", "link": "https://n/1", "source": "Reuters"}]
+
+
+class FakeTG:
+    def __init__(self):
+        self.sent, self.answers = [], []
+
+    def send(self, chat_id, text, buttons=None):
+        self.sent.append((chat_id, text, buttons))
+
+    def answer_callback(self, cid, text=""):
+        self.answers.append(text)
+
+
+def test_updates_routing_and_allowlist():
+    s, tg = fresh(), FakeTG()
+    bot.process_update({"message": {"chat": {"id": 7}, "text": "/add AAPL below 100"}}, s, PRICES, tg, {"7"})
+    bot.process_update({"message": {"chat": {"id": 8}, "text": "/help"}}, s, PRICES, tg, {"7"})   # not allowed
+    assert len(tg.sent) == 1 and tg.sent[0][1].startswith("✅ Alert #1")
+    bot.process_update({"callback_query": {"id": "q", "data": "rm:1", "message": {"chat": {"id": 7}}}},
+                       s, PRICES, tg, {"7"})
+    assert tg.answers == ["🗑 Removed alert #1."] and s.alerts("7") == []
