@@ -4,7 +4,7 @@ import time
 
 import requests
 
-from . import checker, commands, news
+from . import checker, commands, news, webhook
 from .config import Config, load
 from .prices import YahooProvider
 from .store import Store
@@ -48,6 +48,13 @@ def run(cfg: Config, provider=None) -> None:
             tg.send(chat_id, text)
         except Exception as e:
             log.warning("send to %s failed: %s", chat_id, e)
+
+    if cfg.webhook_port:
+        if not cfg.webhook_chats:
+            raise SystemExit("Set WEBHOOK_CHAT_IDS in .env: the chat or channel IDs that receive webhook alerts.")
+        webhook.start(cfg.webhook_port, cfg.webhook_secret,
+                      lambda text: [send(c, text) for c in cfg.webhook_chats])
+        log.info("Webhook listening on port %d at /tv/<secret>", cfg.webhook_port)
 
     while True:
         try:

@@ -16,6 +16,7 @@ A Telegram bot that alerts you when a stock or crypto price crosses your level, 
 
 - **Price alerts:** above / below a level, or a daily move of X%
 - **One-time or repeating** alerts, with a cooldown so repeats don't spam
+- **TradingView → Telegram:** a webhook endpoint that turns TradingView alerts (plain text or JSON) into formatted Telegram messages
 - **News alerts** by keyword (Google News RSS), each headline sent once, no flood of old news when you add a keyword
 - **Inline buttons** to remove alerts, and a `/` command menu set up automatically
 - **Multi-user** with per-chat alerts, plus an optional allowlist (`ALLOWED_CHAT_IDS`)
@@ -42,6 +43,8 @@ cp .env.example .env   # add the token
 docker compose up -d --build
 docker compose logs -f
 ```
+
+**TradingView webhook:** set `WEBHOOK_PORT=8080`, a long random `WEBHOOK_SECRET` and `WEBHOOK_CHAT_IDS` in `.env`, uncomment the `ports` lines in `docker-compose.yml`, then in TradingView use the webhook URL `http://YOUR_SERVER_IP/tv/YOUR_SECRET`. Example message: `{"ticker":"{{ticker}}","price":"{{close}}","action":"buy"}`. TradingView only calls ports 80/443 and webhooks need a paid TradingView plan.
 
 **systemd** (no Docker): see [`deploy/alertbot.service`](deploy/alertbot.service).
 
