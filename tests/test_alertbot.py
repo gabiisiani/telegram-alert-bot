@@ -95,3 +95,37 @@ def test_updates_routing_and_allowlist():
     bot.process_update({"callback_query": {"id": "q", "data": "rm:1", "message": {"chat": {"id": 7}}}},
                        s, PRICES, tg, {"7"})
     assert tg.answers == ["🗑 Removed alert #1."] and s.alerts("7") == []
+
+
+def test_telegram_client_sends_correct_params(monkeypatch):
+    """getUpdates has its own 'timeout' parameter; it must not clash with the HTTP timeout."""
+    import json
+
+    import requests
+
+    from alertbot.telegram import Telegram
+
+    calls = []
+
+    class Resp:
+        status_code, headers = 200, {}
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"ok": True, "result": [{"update_id": 1}]}
+
+    def fake_post(url, data=None, timeout=None):
+        calls.append((url.rsplit("/", 1)[1], data, timeout))
+        return Resp()
+
+    monkeypatch.setattr(requests, "post", fake_post)
+    tg = Telegram("T")
+    assert tg.updates(5, timeout=20) == [{"update_id": 1}]
+    method, data, http_timeout = calls[-1]
+    assert method == "getUpdates" and data["timeout"] == 20 and data["offset"] == 5 and http_timeout == 50
+    tg.send(1, "hi", [[("❌", "rm:1")]])
+    assert json.loads(calls[-1][1]["reply_markup"]) == {"inline_keyboard": [[{"text": "❌", "callback_data": "rm:1"}]]}
+    tg.set_commands([("add", "New alert")])
+    assert calls[-1][0] == "setMyCommands"

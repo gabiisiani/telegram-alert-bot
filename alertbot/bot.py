@@ -2,6 +2,8 @@
 import logging
 import time
 
+import requests
+
 from . import checker, commands, news
 from .config import Config, load
 from .prices import YahooProvider
@@ -55,7 +57,7 @@ def run(cfg: Config, provider=None) -> None:
                     process_update(u, store, provider, tg, cfg.allowed_chats)
                 except Exception as e:
                     log.exception("update failed: %s", e)
-        except Exception as e:
+        except requests.RequestException as e:  # network or Telegram errors only; real bugs should crash loudly
             status = getattr(getattr(e, "response", None), "status_code", None)
             if status == 401:
                 raise SystemExit("Telegram rejected TELEGRAM_BOT_TOKEN (401). Check .env.")

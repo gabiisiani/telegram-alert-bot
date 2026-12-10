@@ -12,9 +12,9 @@ class Telegram:
     def __init__(self, token: str):
         self.token = token
 
-    def call(self, method: str, timeout: int = 60, **params):
+    def call(self, method: str, http_timeout: int = 60, **params):
         r = net.call(lambda: requests.post(API.format(token=self.token, method=method), data=params,
-                                           timeout=timeout))
+                                           timeout=http_timeout))
         r.raise_for_status()
         return r.json().get("result")
 
@@ -36,7 +36,7 @@ class Telegram:
         params = {"timeout": timeout, "allowed_updates": json.dumps(["message", "callback_query"])}
         if offset:
             params["offset"] = offset
-        return self.call("getUpdates", timeout=timeout + 30, **params) or []
+        return self.call("getUpdates", http_timeout=timeout + 30, **params) or []
 
     def set_commands(self, commands: list[tuple[str, str]]):
         """Fills the `/` menu in Telegram, so users don't need to remember commands."""
