@@ -1,0 +1,93 @@
+"""SQLite storage: each chat has its own alerts and news keywords."""
+import sqlite3
+import time
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id TEXT NOT NULL,
+    symbol TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('above', 'below', 'move')),
+    value REAL NOT NULL,
+    repeat INTEGER NOT NULL DEFAULT 0,
+    last_fired REAL,
+    created REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS news (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id TEXT NOT NULL,
+    keyword TEXT NOT NULL,
+    primed INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (chat_id, keyword)
+);
+CREATE TABLE IF NOT EXISTS seen_news (
+    chat_id TEXT NOT NULL,
+    link TEXT NOT NULL,
+    PRIMARY KEY (chat_id, link)
+);
+"""
+
+
+class Store:
+    def __init__(self, path: str = "data/alerts.db"):
+        if path != ":memory:":
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+        self.con = sqlite3.connect(path)
+        self.con.row_factory = sqlite3.Row
+        self.con.executescript(SCHEMA)
+
+    # ---------- price alerts ----------
+    def add_alert(self, chat_id: str, symbol: str, kind: str, value: float, repeat: bool = False) -> int:
+        cur = self.con.execute(
+            "INSERT INTO alerts (chat_id, symbol, kind, value, repeat, created) VALUES (?,?,?,?,?,?)",
+            (str(chat_id), symbol.upper(), kind, value, int(repeat), time.time()))
+        self.con.commit()
+        return cur.lastrowid
+
+    def alerts(self, chat_id: str | None = None) -> list[sqlite3.Row]:
+        if chat_id is None:
+            return self.con.execute("SELECT * FROM alerts ORDER BY id").fetchall()
+        return self.con.execute("SELECT * FROM alerts WHERE chat_id=? ORDER BY id", (str(chat_id),)).fetchall()
+
+    def remove_alert(self, chat_id: str, alert_id: int) -> bool:
+        cur = self.con.execute("DELETE FROM alerts WHERE id=? AND chat_id=?", (alert_id, str(chat_id)))
+        self.con.commit()
+        return cur.rowcount > 0
+
+    def mark_fired(self, alert_id: int, when: float) -> None:
+        self.con.execute("UPDATE alerts SET last_fired=? WHERE id=?", (when, alert_id))
+        self.con.commit()
+
+    def delete(self, alert_id: int) -> None:
+        self.con.execute("DELETE FROM alerts WHERE id=?", (alert_id,))
+        self.con.commit()
+
+    # ---------- news keywords ----------
+    def add_news(self, chat_id: str, keyword: str) -> bool:
+        cur = self.con.execute("INSERT OR IGNORE INTO news (chat_id, keyword) VALUES (?,?)",
+                               (str(chat_id), keyword.strip()))
+        self.con.commit()
+        return cur.rowcount > 0
+
+    def news(self, chat_id: str | None = None) -> list[sqlite3.Row]:
+        if chat_id is None:
+            return self.con.execute("SELECT * FROM news ORDER BY id").fetchall()
+        return self.con.execute("SELECT * FROM news WHERE chat_id=? ORDER BY id", (str(chat_id),)).fetchall()
+
+    def remove_news(self, chat_id: str, news_id: int) -> bool:
+        cur = self.con.execute("DELETE FROM news WHERE id=? AND chat_id=?", (news_id, str(chat_id)))
+        self.con.commit()
+        return cur.rowcount > 0
+
+    def mark_primed(self, news_id: int) -> None:
+        self.con.execute("UPDATE news SET primed=1 WHERE id=?", (news_id,))
+        self.con.commit()
+
+    def seen(self, chat_id: str, link: str) -> bool:
+        return self.con.execute("SELECT 1 FROM seen_news WHERE chat_id=? AND link=?",
+                                (str(chat_id), link)).fetchone() is not None
+
+    def mark_seen(self, chat_id: str, link: str) -> None:
+        self.con.execute("INSERT OR IGNORE INTO seen_news VALUES (?,?)", (str(chat_id), link))
+        self.con.commit()

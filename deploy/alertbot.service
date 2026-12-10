@@ -1,0 +1,17 @@
+# Linux VPS without Docker: copy to /etc/systemd/system/alertbot.service, adjust paths and user, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now alertbot
+#   journalctl -u alertbot -f        # live logs
+[Unit]
+Description=Telegram price and news alert bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=alertbot
+WorkingDirectory=/opt/alertbot
+ExecStart=/opt/alertbot/.venv/bin/python run.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
