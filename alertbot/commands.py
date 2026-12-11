@@ -4,6 +4,7 @@ from .checker import describe
 MENU = [
     ("add", "New alert, e.g. /add AAPL above 200"),
     ("list", "Your alerts (tap to remove)"),
+    ("count", "How many alerts you have"),
     ("remove", "Remove an alert by number"),
     ("price", "Current price, e.g. /price BTC-USD"),
     ("news", "Keyword news alerts: /news add Tesla"),
@@ -19,6 +20,7 @@ Price alerts
 Add the word repeat at the end to keep the alert after it fires.
 
 /list – your alerts, with a button to remove each
+/count – how many alerts you have
 /remove 3 – remove alert number 3
 /price NVDA – current price
 
