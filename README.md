@@ -4,6 +4,8 @@
 
 A Telegram bot that alerts you when a stock or crypto price crosses your level, moves sharply, or shows up in the news. Each user has their own alerts. Runs on any small server with Docker, or as a systemd service.
 
+<p align="center"><img src="docs/demo.gif" alt="Demo: adding alerts, listing them, and an alert firing in Telegram" width="420"></p>
+
 ```
 /add AAPL above 200          🔺 AAPL is 201.35 (+1.2% today)
 /add BTC-USD below 40000        Your alert: above 200.00
