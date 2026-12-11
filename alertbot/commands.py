@@ -74,6 +74,10 @@ def handle(store, provider, chat_id: str, text: str) -> Reply | None:
         return Reply(f"✅ Alert #{alert_id}: {symbol} {describe(kind, value)}"
                      + (" (repeats)" if repeat else " (one-time)"))
 
+    if cmd == "count":
+        n = len(store.alerts(chat_id))
+        return Reply(f"You have {n} alert(s).")
+
     if cmd == "list":
         rows = store.alerts(chat_id)
         if not rows:
