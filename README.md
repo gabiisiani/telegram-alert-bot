@@ -21,6 +21,7 @@ A Telegram bot that alerts you when a stock or crypto price crosses your level, 
 - **One-time or repeating** alerts, with a cooldown so repeats don't spam
 - **TradingView → Telegram:** a webhook endpoint that turns TradingView alerts (plain text or JSON) into formatted Telegram messages
 - **Georgian mode:** `/lang ka` switches replies to Georgian and adds prices in lari (₾); Georgian Telegram apps get Georgian automatically. Short names for Georgian companies in London: `/price BGEO`, `/price TBCG`
+- **Lari exchange rates:** `/price dollar` or `/price დოლარი`, `/price euro` or `/price ევრო` give the National Bank of Georgia's official rate, and `/add დოლარი above 2.80` (or `move 0.5`) alerts when it crosses a level
 - **Price sources:** Coinbase for crypto, Alpaca for US stocks (free keys), the National Bank of Georgia for lari; Yahoo only fills gaps and can be switched off with `USE_YAHOO=0`
 - **Georgian news:** `/news add bm.ge` follows Business Media Georgia; Georgian users get Google News Georgia
 - **Morning digest:** `/digest on` sends one summary a day (09:00 by default, `/digest 08:30` to change) with each watched symbol, its move and the top headline
