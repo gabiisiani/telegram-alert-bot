@@ -33,6 +33,21 @@ class YahooProvider:
         return out
 
 
+    def lookup(self, name: str) -> str | None:
+        """Yahoo search: a company or coin name → its symbol (first match), or None."""
+        import yfinance as yf
+
+        try:
+            hits = yf.Search(name, max_results=3, news_count=0).quotes
+        except Exception as e:
+            print(f"[warn] search failed for {name}: {e}")
+            return None
+        for h in hits:
+            if h.get("symbol") and h.get("quoteType") in ("EQUITY", "ETF", "CRYPTOCURRENCY", "FUTURE", "INDEX"):
+                return h["symbol"]
+        return None
+
+
 class FakeProvider:
     """For tests and demos."""
 
@@ -41,3 +56,6 @@ class FakeProvider:
 
     def quotes(self, symbols: list[str]) -> dict[str, Quote]:
         return {s: self.data[s] for s in symbols if s in self.data}
+
+    def lookup(self, name: str) -> str | None:
+        return {"netflix": "NFLX"}.get(name.lower())

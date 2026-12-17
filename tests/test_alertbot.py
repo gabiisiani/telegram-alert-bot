@@ -203,3 +203,13 @@ def test_names_and_lowercase_work():
     assert commands.handle(s, p, "1", "/price ბიტკოინი").text == "BTC-USD: 43,800.00\n≈ 118,260.00 ₾"
     assert commands.handle(s, p, "1", "/price ოქრო").text == "GC=F: 3,640.00\n≈ 9,828.00 ₾"
     assert commands.handle(s, p, "1", "/add bitcoin below 40000").text.startswith("✅ შეტყობინება #1: BTC-USD")
+
+
+def test_georgian_company_names_and_search():
+    p = FakeProvider({"MSFT": Quote(480.0), "BGEO.L": Quote(5000.0), "NFLX": Quote(900.0)})
+    s = fresh()
+    assert commands.handle(s, p, "1", "/price მაიკროსოფტი").text == "MSFT: 480.00"
+    assert commands.handle(s, p, "1", "/price საქართველოს ბანკი").text == "BGEO.L: 5,000.00"
+    assert commands.handle(s, p, "1", "/price netflix").text == "NFLX: 900.00"      # found by search
+    assert commands.handle(s, p, "1", "/price MSFT").text == "MSFT: 480.00"         # codes skip the search
+    assert commands.handle(s, p, "1", "/price nothinglikethis").text == "No price for NOTHINGLIKETHIS."

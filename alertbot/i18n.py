@@ -12,6 +12,11 @@ ALIASES = {
     "eth": "ETH-USD", "ethereum": "ETH-USD", "ეთერიუმი": "ETH-USD",
     "sol": "SOL-USD", "solana": "SOL-USD",
     "gold": "GC=F", "ოქრო": "GC=F", "silver": "SI=F", "ვერცხლი": "SI=F",
+    # Georgian spellings of popular companies
+    "ეფლი": "AAPL", "ეპლი": "AAPL", "მაიკროსოფტი": "MSFT", "ნვიდია": "NVDA", "ტესლა": "TSLA",
+    "ამაზონი": "AMZN", "გუგლი": "GOOGL", "მეტა": "META", "ნეტფლიქსი": "NFLX", "ანთროპიკი": "ANT",
+    "ლოკჰიდი": "LMT", "ლოკჰიდ მარტინი": "LMT", "სოლანა": "SOL-USD",
+    "საქართველოს ბანკი": "BGEO.L", "ლაიონ ფაინენსი": "BGEO.L", "თიბისი": "TBCG.L",
 }
 USD_PRICED = {"GC=F", "SI=F"}                               # gold and silver futures, in dollars
 
@@ -52,7 +57,7 @@ News alerts
 /price BGEO – Lion Finance (საქართველოს ბანკი)
 /price TBCG – TBC
 
-სახელებიც მუშაობს: /price bitcoin · /price ოქრო · /price apple
+სახელებიც მუშაობს: /price მაიკროსოფტი · /price ოქრო · /price საქართველოს ბანკი
 
 სიახლეები
 /news add Nvidia – ახალი სტატიები Nvidia-ზე
@@ -105,8 +110,21 @@ def t(lang: str, key: str, **kw) -> str:
     return row.get(lang, row["en"]).format(**kw)
 
 
-def resolve(symbol: str) -> str:
-    return ALIASES.get(symbol.strip().lower(), symbol.strip().upper())
+def resolve(symbol: str, provider=None) -> str:
+    """Name or code → Yahoo symbol. Known names first; otherwise, if the code has no price,
+    ask the provider to look the name up (YahooProvider searches Yahoo: "microsoft" → MSFT)."""
+    key = " ".join(symbol.split()).lower()
+    if key in ALIASES:
+        return ALIASES[key]
+    code = symbol.strip().upper()
+    lookup = getattr(provider, "lookup", None)
+    if lookup and " " not in code and provider.quotes([code]):
+        return code
+    if lookup:
+        found = lookup(symbol.strip())
+        if found:
+            return found
+    return code
 
 
 # ---------- lari ----------
