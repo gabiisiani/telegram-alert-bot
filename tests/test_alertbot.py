@@ -297,7 +297,8 @@ def test_morning_digest():
     assert commands.handle(s, p, "1", "/digest now").text.startswith("Nothing to show")
     commands.handle(s, p, "1", "/add bitcoin below 40000")
     commands.handle(s, p, "1", "/add nvidia below 100")
-    assert commands.handle(s, p, "1", "/digest 08:30").text.startswith("☀️ Morning digest on: every day at 08:30")
+    assert commands.handle(s, p, "1", "/digest 08:30", now=datetime(2026, 12, 17, 12, 0)).text.startswith(
+        "☀️ Morning digest on: every day at 08:30")
     tz = ZoneInfo("Asia/Tbilisi")
     head = lambda sym, lang: {"title": f"{sym} news", "source": "CNN"}  # noqa: E731
     assert digest.run(s, p, lambda c, txt: sent.append(txt), headline=head,
@@ -308,3 +309,116 @@ def test_morning_digest():
                       now=datetime(2026, 12, 18, 9, 0, tzinfo=tz)) == 0              # once a day
     assert "BTC-USD: 44,000.00 ▲ +2.33%" in sent[0] and "📰 NVDA news (CNN)" in sent[0]
     assert commands.handle(s, p, "1", "/digest off").text == "Morning digest off."
+
+
+def test_undelivered_alerts_are_kept_and_retried():
+    s = fresh()
+    s.add_alert("1", "AAPL", "above", 205)
+    s.add_alert("1", "BTC-USD", "below", 40000, repeat=True)
+    assert checker.run(s, PRICES, lambda c, t: False, now=1000) == 0
+    assert len(s.alerts()) == 2 and all(a["last_fired"] is None for a in s.alerts())
+    assert checker.run(s, PRICES, lambda c, t: True, now=1060) == 2                  # next check delivers them
+    assert [a["symbol"] for a in s.alerts()] == ["BTC-USD"]                          # one-time alert now removed
+
+
+def test_deliver_retries_outages_but_not_refusals():
+    import requests
+
+    class TG:
+        error = None
+
+        def send(self, *a):
+            if self.error:
+                raise self.error
+
+    def refused(status):
+        r = requests.Response()
+        r.status_code = status
+        return requests.HTTPError("refused", response=r)
+
+    tg = TG()
+    assert bot.deliver(tg, "1", "hi") is True
+    for error, done in ((requests.ConnectionError("down"), False), (refused(502), False), (refused(429), False),
+                        (refused(403), True), (refused(400), True)):
+        tg.error = error
+        assert bot.deliver(tg, "1", "hi") is done
+
+
+def test_bot_token_never_appears_in_errors(monkeypatch):
+    import traceback
+
+    import pytest
+    import requests
+
+    from alertbot import net
+    from alertbot.telegram import Telegram
+
+    def forbidden(url, **kw):
+        r = requests.Response()
+        r.status_code, r.reason, r.url = 403, "Forbidden", url
+        return r
+
+    def down(url, **kw):
+        raise requests.ConnectionError(f"Max retries exceeded with url: {url}")
+
+    tg = Telegram("123:SECRET")
+    monkeypatch.setattr(net.time, "sleep", lambda s: None)
+    for fake, kind, status in ((forbidden, requests.HTTPError, 403), (down, requests.ConnectionError, None)):
+        monkeypatch.setattr(requests, "post", fake)
+        with pytest.raises(kind) as err:
+            tg.send("1", "hi")
+        assert "SECRET" not in "".join(traceback.format_exception(err.value))        # what log.exception prints
+        assert getattr(err.value.response, "status_code", None) == status            # the main loop needs the status
+
+
+def test_nbg_asks_for_all_currencies(monkeypatch):
+    from alertbot import prices
+
+    def fake_get(url, **kw):
+        if kw.get("params"):                                # the real API answers [] to "USD,GBP"
+            return []
+        return [{"currencies": [{"code": "AED", "quantity": 10, "rate": 7.0}, {"code": "GBP", "quantity": 1, "rate": 3.4},
+                                {"code": "USD", "quantity": 1, "rate": 2.72}]}]
+
+    monkeypatch.setattr(prices, "_get", fake_get)
+    q = prices.NBGProvider().quotes(["GEL=X", "GBPUSD=X"])
+    assert q["GEL=X"].price == 2.72 and round(q["GBPUSD=X"].price, 4) == 1.25
+
+
+def test_digest_on_waits_for_tomorrow_and_keeps_chosen_time():
+    from datetime import datetime
+
+    from alertbot import digest
+
+    def at(day, hour, minute=0):
+        return datetime(2026, 12, day, hour, minute)
+
+    def sent(store, now):
+        return digest.run(store, PRICES, lambda c, t: None, now=now)
+
+    s = fresh()
+    commands.handle(s, PRICES, "1", "/add AAPL above 300")
+    commands.handle(s, PRICES, "1", "/digest on", now=at(17, 20))
+    assert sent(s, at(17, 20, 1)) == 0 and sent(s, at(18, 9)) == 1                   # not tonight, tomorrow at 09:00
+    commands.handle(s, PRICES, "1", "/digest 21:30", now=at(18, 10))
+    assert "21:30" in commands.handle(s, PRICES, "1", "/digest on", now=at(18, 11)).text
+    assert sent(s, at(18, 12)) == 0 and sent(s, at(18, 21, 30)) == 1                 # later today still comes today
+    commands.handle(s, PRICES, "1", "/digest on", now=at(18, 22))
+    assert sent(s, at(18, 22)) == 0                                                  # no second one the same day
+
+
+def test_add_accepts_names_with_spaces():
+    p = FakeProvider({"BGEO.L": Quote(5000.0), "BTC-USD": Quote(43800.0)})
+    s = fresh()
+    assert commands.handle(s, p, "1", "/add საქართველოს ბანკი above 4000").text.startswith("✅ Alert #1: BGEO.L above")
+    assert "(repeats)" in commands.handle(s, p, "1", "/დამატება საქართველოს ბანკი ქვემოთ 4000 გამეორება").text
+    assert commands.handle(s, p, "1", "/add bt coin below 40000").buttons[0] == [
+        ("bitcoin", "cmd:/add bitcoin below 40000")]
+    assert commands.handle(s, p, "1", "/add above 4000").text.startswith("Format:")
+
+
+def test_add_rejects_nan_and_infinity():
+    s = fresh()
+    for bad in ("nan", "inf", "-inf", "1e999"):
+        assert commands.handle(s, PRICES, "1", f"/add AAPL above {bad}").text.startswith("Format:")
+    assert s.alerts() == []

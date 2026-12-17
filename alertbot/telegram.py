@@ -13,9 +13,12 @@ class Telegram:
         self.token = token
 
     def call(self, method: str, http_timeout: int = 60, **params):
-        r = net.call(lambda: requests.post(API.format(token=self.token, method=method), data=params,
-                                           timeout=http_timeout))
-        r.raise_for_status()
+        try:
+            r = net.call(lambda: requests.post(API.format(token=self.token, method=method), data=params,
+                                               timeout=http_timeout))
+            r.raise_for_status()
+        except requests.RequestException as e:              # the URL in the error holds the token: keep it out of logs
+            raise type(e)(str(e).replace(self.token, "<token>"), response=e.response) from None
         return r.json().get("result")
 
     def send(self, chat_id, text: str, buttons: list[list[tuple[str, str]]] | None = None):

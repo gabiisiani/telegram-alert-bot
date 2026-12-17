@@ -1,4 +1,8 @@
 """Turns a user's message into a reply. Pure functions: easy to test and to extend for a client."""
+import math
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from .checker import describe
 from .i18n import LANGS, TEXT, in_gel, money, resolve, suggest, t
 
@@ -29,9 +33,10 @@ class Reply:
 
 def _number(s: str) -> float | None:
     try:
-        return float(s.replace(",", "").rstrip("%"))
+        n = float(s.replace(",", "").rstrip("%"))
     except ValueError:
         return None
+    return n if math.isfinite(n) else None                  # float() also accepts "nan" and "inf"
 
 
 # Georgian commands, in Georgian letters and in Latin letters (Telegram only highlights Latin ones)
@@ -75,7 +80,8 @@ def _known(provider, typed: str) -> bool:
     return key in ALIASES or bool(provider.quotes([typed.strip().upper()]))
 
 
-def handle(store, provider, chat_id: str, text: str, default_lang: str = "en") -> Reply | None:
+def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
+           tz: str = "Asia/Tbilisi", now: datetime | None = None) -> Reply | None:
     cmd, args = parse(text)
     if not cmd:
         return None
@@ -95,14 +101,15 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en") -
         repeat = bool(args) and args[-1].lower() == "repeat"
         if repeat:
             args = args[:-1]
-        if len(args) != 3 or args[1].lower() not in KINDS or _number(args[2]) is None:
+        if len(args) < 3 or args[-2].lower() not in KINDS or _number(args[-1]) is None:
             return Reply(t(lang, "add_format"))
-        if not _known(provider, args[0]):
-            rest = " ".join(args[1:]) + (" repeat" if repeat else "")
-            dym = _did_you_mean(lang, args[0], lambda n: f"/add {n} {rest}")
+        name = " ".join(args[:-2])                          # names can have spaces: საქართველოს ბანკი
+        if not _known(provider, name):
+            rest = " ".join(args[-2:]) + (" repeat" if repeat else "")
+            dym = _did_you_mean(lang, name, lambda n: f"/add {n} {rest}")
             if dym:
                 return dym
-        symbol, kind, value = resolve(args[0], provider), args[1].lower(), _number(args[2])
+        symbol, kind, value = resolve(name, provider), args[-2].lower(), _number(args[-1])
         if value <= 0:
             return Reply(t(lang, "positive"))
         q = provider.quotes([symbol]).get(symbol)
@@ -117,12 +124,21 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en") -
 
         from . import digest
         sub = args[0].lower() if args else "on"
+
+        def start_digest(hhmm: str) -> None:                # time already passed today → first one tomorrow
+            local = now or datetime.now(ZoneInfo(tz))
+            passed = hhmm <= local.strftime("%H:%M")
+            store.set_digest(chat_id, hhmm, last=local.strftime("%Y-%m-%d") if passed else None)
+
         if sub in ("on", "ჩართვა"):
-            store.set_digest(chat_id, "09:00")
-            return Reply(t(lang, "digest_on", time="09:00"))
+            hhmm = store.digest_time(chat_id)
+            if not hhmm:                                    # already on: keep the time they chose
+                hhmm = "09:00"
+                start_digest(hhmm)
+            return Reply(t(lang, "digest_on", time=hhmm))
         if re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", sub):
             hhmm = sub.zfill(5)
-            store.set_digest(chat_id, hhmm)
+            start_digest(hhmm)
             return Reply(t(lang, "digest_on", time=hhmm))
         if sub in ("off", "გამორთვა"):
             store.set_digest(chat_id, None)
