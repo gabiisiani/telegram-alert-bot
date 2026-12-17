@@ -213,3 +213,13 @@ def test_georgian_company_names_and_search():
     assert commands.handle(s, p, "1", "/price netflix").text == "NFLX: 900.00"      # found by search
     assert commands.handle(s, p, "1", "/price MSFT").text == "MSFT: 480.00"         # codes skip the search
     assert commands.handle(s, p, "1", "/price nothinglikethis").text == "No price for NOTHINGLIKETHIS."
+
+
+def test_georgian_commands():
+    p = FakeProvider({"GC=F": Quote(3640.0), "BTC-USD": Quote(43800.0)})
+    s = fresh()
+    assert commands.handle(s, p, "1", "/ფასი ოქრო").text == "GC=F: 3,640.00"
+    assert commands.handle(s, p, "1", "/fasi gold").text == "GC=F: 3,640.00"
+    assert commands.handle(s, p, "1", "/დამატება ბიტკოინი ქვემოთ 40000").text.startswith("✅ Alert #1: BTC-USD below")
+    assert commands.handle(s, p, "1", "/რაოდენობა").text == "You have 1 alert(s)."
+    assert commands.handle(s, p, "1", "/სია").text.startswith("Your alerts:")
