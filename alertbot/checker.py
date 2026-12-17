@@ -43,7 +43,8 @@ def message(alert, quote, lang: str = "en", gel: float | None = None, now: float
 
 def run(store, provider, send, cooldown_minutes: int = 60, now: float | None = None,
         why=None, tz: str = "Asia/Tbilisi") -> int:
-    """Returns how many alerts fired. `send(chat_id, text[, buttons])` delivers a message.
+    """Returns how many alerts fired. `send(chat_id, text[, buttons])` delivers a message;
+    if it returns False the alert is kept and tried again on the next check.
     `why(symbol, lang)` may return the latest headline {title, source, link} to explain the move."""
     now = now or time.time()
     alerts = store.alerts()
@@ -69,10 +70,12 @@ def run(store, provider, send, cooldown_minutes: int = 60, now: float | None = N
                 print(f"[warn] no headline for {a['symbol']}: {e}")
         if story:
             src = f" ({story['source']})" if story.get("source") else ""
-            send(a["chat_id"], f"{text}\n\n{t(lang, 'why')}\n{story['title']}{src}",
-                 [[(t(lang, "read"), story["link"])]])
+            ok = send(a["chat_id"], f"{text}\n\n{t(lang, 'why')}\n{story['title']}{src}",
+                      [[(t(lang, "read"), story["link"])]])
         else:
-            send(a["chat_id"], text)
+            ok = send(a["chat_id"], text)
+        if ok is False:
+            continue
         if a["repeat"]:
             store.mark_fired(a["id"], now, q.price)
         else:

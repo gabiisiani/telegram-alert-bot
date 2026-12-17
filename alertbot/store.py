@@ -87,9 +87,14 @@ class Store:
         self.con.commit()
 
     # ---------- morning digest ----------
-    def set_digest(self, chat_id: str, hhmm: str | None) -> None:
+    def digest_time(self, chat_id: str) -> str | None:
+        row = self.con.execute("SELECT digest_time FROM users WHERE chat_id=?", (str(chat_id),)).fetchone()
+        return row["digest_time"] if row else None
+
+    def set_digest(self, chat_id: str, hhmm: str | None, last: str | None = None) -> None:
+        """`last` = the day (YYYY-MM-DD) to count as already sent, so the first digest comes the day after."""
         self.con.execute("INSERT INTO users (chat_id) VALUES (?) ON CONFLICT(chat_id) DO NOTHING", (str(chat_id),))
-        self.con.execute("UPDATE users SET digest_time=?, digest_last=NULL WHERE chat_id=?", (hhmm, str(chat_id)))
+        self.con.execute("UPDATE users SET digest_time=?, digest_last=? WHERE chat_id=?", (hhmm, last, str(chat_id)))
         self.con.commit()
 
     def digest_users(self) -> list[sqlite3.Row]:

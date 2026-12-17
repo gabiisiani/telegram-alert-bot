@@ -125,7 +125,7 @@ class NBGProvider:
         if not wanted:
             return {}
         try:
-            data = _get(self.URL, params={"currencies": "USD,GBP"})
+            data = _get(self.URL)                           # all currencies: the API returns [] if asked for two
             rates = {c["code"]: float(c["rate"]) / float(c.get("quantity") or 1) for c in data[0]["currencies"]}
         except Exception as e:
             print(f"[warn] nbg: {e}")

@@ -13,7 +13,7 @@ from .telegram import Telegram
 log = logging.getLogger("alertbot")
 
 
-def process_update(u: dict, store, provider, tg, allowed: set[str]) -> None:
+def process_update(u: dict, store, provider, tg, allowed: set[str], tz: str = "Asia/Tbilisi") -> None:
     if "callback_query" in u:
         cq = u["callback_query"]
         chat_id = str(cq["message"]["chat"]["id"])
@@ -22,7 +22,7 @@ def process_update(u: dict, store, provider, tg, allowed: set[str]) -> None:
         data = cq.get("data", "")
         if data.startswith("cmd:"):                          # "Did you mean…" button: run the corrected command
             tg.answer_callback(cq["id"])
-            reply = commands.handle(store, provider, chat_id, data[4:])
+            reply = commands.handle(store, provider, chat_id, data[4:], tz=tz)
             if reply:
                 tg.send(chat_id, reply.text, reply.buttons)
             return
@@ -41,9 +41,20 @@ def process_update(u: dict, store, provider, tg, allowed: set[str]) -> None:
         return
     if store.lang(chat_id) is None and (msg.get("from") or {}).get("language_code") == "ka":
         store.set_lang(chat_id, "ka")                       # Georgian Telegram app → Georgian replies
-    reply = commands.handle(store, provider, chat_id, text)
+    reply = commands.handle(store, provider, chat_id, text, tz=tz)
     if reply:
         tg.send(chat_id, reply.text, reply.buttons)
+
+
+def deliver(tg, chat_id, text, buttons=None) -> bool:
+    """False = not delivered but worth trying again later (network down, rate limit, server error).
+    Permanent refusals (400, or 403 when the user blocked the bot) return True: retrying can't help."""
+    try:
+        tg.send(chat_id, text, buttons)
+    except Exception as e:
+        log.warning("send to %s failed: %s", chat_id, e)
+        return getattr(getattr(e, "response", None), "status_code", None) in (400, 403)
+    return True
 
 
 def run(cfg: Config, provider=None) -> None:
@@ -53,10 +64,7 @@ def run(cfg: Config, provider=None) -> None:
     offset, next_price, next_news = None, 0.0, 0.0
 
     def send(chat_id, text, buttons=None):
-        try:
-            tg.send(chat_id, text, buttons)
-        except Exception as e:
-            log.warning("send to %s failed: %s", chat_id, e)
+        return deliver(tg, chat_id, text, buttons)
 
     if cfg.webhook_port:
         if not cfg.webhook_chats:
@@ -70,7 +78,7 @@ def run(cfg: Config, provider=None) -> None:
             for u in tg.updates(offset, timeout=20):
                 offset = u["update_id"] + 1
                 try:
-                    process_update(u, store, provider, tg, cfg.allowed_chats)
+                    process_update(u, store, provider, tg, cfg.allowed_chats, cfg.timezone)
                 except Exception as e:
                     log.exception("update failed: %s", e)
         except requests.RequestException as e:  # network or Telegram errors only; real bugs should crash loudly
