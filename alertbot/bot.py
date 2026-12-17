@@ -45,9 +45,9 @@ def run(cfg: Config, provider=None) -> None:
     log.info("Bot running. Send /help in Telegram. Ctrl+C to stop.")
     offset, next_price, next_news = None, 0.0, 0.0
 
-    def send(chat_id, text):
+    def send(chat_id, text, buttons=None):
         try:
-            tg.send(chat_id, text)
+            tg.send(chat_id, text, buttons)
         except Exception as e:
             log.warning("send to %s failed: %s", chat_id, e)
 
@@ -75,7 +75,7 @@ def run(cfg: Config, provider=None) -> None:
 
         now = time.time()
         if now >= next_price:
-            n = checker.run(store, provider, send, cfg.cooldown_minutes)
+            n = checker.run(store, provider, send, cfg.cooldown_minutes, why=news.why, tz=cfg.timezone)
             if n:
                 log.info("%d alert(s) fired", n)
             next_price = now + cfg.check_interval

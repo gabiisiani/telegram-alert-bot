@@ -64,9 +64,9 @@ def test_news_first_check_is_silent_then_only_new_headlines():
             [{"title": "New C", "link": "c"}, {"title": "Old A", "link": "a"}],
             [{"title": "D", "link": "d"}, {"title": "E", "link": "e"}]]          # all-new batch must still send
     fetch = lambda kw, lang="en": feed.pop(0)  # noqa: E731
-    send = lambda chat, text: sent.append(text)  # noqa: E731
+    send = lambda chat, text, buttons=None: sent.append((text, buttons))  # noqa: E731
     assert news.run(s, send, fetch) == 0
-    assert news.run(s, send, fetch) == 1 and sent == ["📰 Nvidia: New C\nc"]
+    assert news.run(s, send, fetch) == 1 and sent == [("📰 Nvidia\nNew C", [[("Read ↗", "c")]])]
     assert news.run(s, send, fetch) == 2
 
 
@@ -231,7 +231,7 @@ def test_bm_ge_and_georgian_news_edition():
     s, asked = fresh(), []
     commands.handle(s, PRICES, "1", "/lang ka")
     commands.handle(s, PRICES, "1", "/news add bm.ge")
-    news.run(s, lambda c, t: None, lambda kw, lang: asked.append((kw, lang)) or [])
+    news.run(s, lambda c, t, b=None: None, lambda kw, lang: asked.append((kw, lang)) or [])
     assert asked == [("bm.ge", "ka")]
 
 
@@ -242,3 +242,23 @@ def test_chain_provider_falls_through_and_keeps_search():
     chain = ChainProvider(a, b)
     assert {k: v.price for k, v in chain.quotes(["BTC-USD", "AAPL", "NOPE"]).items()} == {"BTC-USD": 1.0, "AAPL": 2.0}
     assert chain.lookup("netflix") == "NFLX"
+
+
+def test_alert_says_from_to_when_and_why():
+    s, sent = fresh(), []
+    p1 = FakeProvider({"AAPL": Quote(150.0, 151.0)})
+    commands.handle(s, p1, "1", "/add AAPL below 145")
+    p2 = FakeProvider({"AAPL": Quote(140.0, 151.0)})
+    why = lambda sym, lang: {"title": "Apple slides on iPhone delay", "source": "Reuters", "link": "https://x/y"}  # noqa
+    checker.run(s, p2, lambda c, txt, b=None: sent.append((txt, b)), why=why, tz="UTC")
+    text, buttons = sent[0]
+    assert text.startswith("🔻 AAPL fell from 150.00 to 140.00 (-6.67%)\n")
+    assert " · now " in text and "Your alert: below 145.00" in text
+    assert text.endswith("📰 Why? Latest news:\nApple slides on iPhone delay (Reuters)")
+    assert buttons == [[("Read ↗", "https://x/y")]]
+
+
+def test_news_title_source_split_and_why():
+    assert news.split_source("Anthropic buys chips - Reuters", "Reuters") == ("Anthropic buys chips", "Reuters")
+    got = news.why("AAPL", fetch_fn=lambda q, lang, n: [{"title": f"{q} falls - CNN", "link": "l", "source": "CNN"}])
+    assert got == {"title": "apple stock falls", "source": "CNN", "link": "l"}

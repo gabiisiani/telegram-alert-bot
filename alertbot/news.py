@@ -6,6 +6,34 @@ from urllib.parse import quote
 import requests
 
 from . import net
+from .i18n import ALIASES, t
+
+
+def split_source(title: str, source: str = "") -> tuple[str, str]:
+    """Google News titles end in ' - Source'; show the source on its own line instead."""
+    if " - " in title:
+        head, tail = title.rsplit(" - ", 1)
+        if not source or tail.strip() == source.strip():
+            return head.strip(), tail.strip()
+    return title, source
+
+
+# Readable names for symbols, so "why did it move" searches find real articles
+_NAMES: dict[str, str] = {}
+for _k, _v in ALIASES.items():
+    if _k.isascii() and len(_k) > 3:
+        _NAMES.setdefault(_v, _k)                          # first spelling wins: AAPL → apple, not appl
+
+
+def why(symbol: str, lang: str = "en", fetch_fn=None) -> dict | None:
+    """The latest headline about a symbol, to explain a price alert. English news has the most coverage."""
+    name = _NAMES.get(symbol, symbol.replace("-USD", "").replace(".L", ""))
+    query = name if symbol.endswith("-USD") or symbol.endswith("=F") else f"{name} stock"
+    items = (fetch_fn or fetch)(query, "en", 1)
+    if not items:
+        return None
+    title, source = split_source(items[0]["title"], items[0].get("source", ""))
+    return {"title": title, "source": source, "link": items[0]["link"]}
 
 
 def parse(xml_text: str, n: int = 5) -> list[dict]:
@@ -45,7 +73,10 @@ def run(store, send, fetch_fn=fetch, first_run_silent: bool = True) -> int:
         for i in fresh:
             store.mark_seen(row["chat_id"], i["link"])
             if not silent:
-                send(row["chat_id"], f"📰 {row['keyword']}: {i['title']}\n{i['link']}")
+                title, source = split_source(i["title"], i.get("source", ""))
+                lang = store.lang(row["chat_id"]) or "en"
+                send(row["chat_id"], f"📰 {row['keyword']}\n{title}" + (f"\n— {source}" if source else ""),
+                     [[(t(lang, "read"), i["link"])]])
                 sent += 1
         if not row["primed"]:
             store.mark_primed(row["id"])

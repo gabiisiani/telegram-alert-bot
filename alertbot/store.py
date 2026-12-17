@@ -40,12 +40,17 @@ class Store:
         self.con = sqlite3.connect(path)
         self.con.row_factory = sqlite3.Row
         self.con.executescript(SCHEMA)
+        try:                                                 # older databases: add the new column
+            self.con.execute("ALTER TABLE alerts ADD COLUMN ref_price REAL")
+        except sqlite3.OperationalError:
+            pass
 
     # ---------- price alerts ----------
-    def add_alert(self, chat_id: str, symbol: str, kind: str, value: float, repeat: bool = False) -> int:
+    def add_alert(self, chat_id: str, symbol: str, kind: str, value: float, repeat: bool = False,
+                  ref_price: float | None = None) -> int:
         cur = self.con.execute(
-            "INSERT INTO alerts (chat_id, symbol, kind, value, repeat, created) VALUES (?,?,?,?,?,?)",
-            (str(chat_id), symbol.upper(), kind, value, int(repeat), time.time()))
+            "INSERT INTO alerts (chat_id, symbol, kind, value, repeat, created, ref_price) VALUES (?,?,?,?,?,?,?)",
+            (str(chat_id), symbol.upper(), kind, value, int(repeat), time.time(), ref_price))
         self.con.commit()
         return cur.lastrowid
 
@@ -59,8 +64,10 @@ class Store:
         self.con.commit()
         return cur.rowcount > 0
 
-    def mark_fired(self, alert_id: int, when: float) -> None:
-        self.con.execute("UPDATE alerts SET last_fired=? WHERE id=?", (when, alert_id))
+    def mark_fired(self, alert_id: int, when: float, price: float | None = None) -> None:
+        """Repeat alerts: the next message counts from this price and time."""
+        self.con.execute("UPDATE alerts SET last_fired=?, ref_price=COALESCE(?, ref_price) WHERE id=?",
+                         (when, price, alert_id))
         self.con.commit()
 
     def delete(self, alert_id: int) -> None:

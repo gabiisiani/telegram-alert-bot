@@ -82,9 +82,10 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en") -
         symbol, kind, value = resolve(args[0], provider), args[1].lower(), _number(args[2])
         if value <= 0:
             return Reply(t(lang, "positive"))
-        if not provider.quotes([symbol]):
+        q = provider.quotes([symbol]).get(symbol)
+        if not q:
             return Reply(t(lang, "no_symbol", sym=symbol))
-        alert_id = store.add_alert(chat_id, symbol, kind, value, repeat)
+        alert_id = store.add_alert(chat_id, symbol, kind, value, repeat, ref_price=q.price)
         return Reply(t(lang, "added", id=alert_id, sym=symbol, desc=describe(kind, value, lang))
                      + t(lang, "repeats" if repeat else "one_time"))
 
