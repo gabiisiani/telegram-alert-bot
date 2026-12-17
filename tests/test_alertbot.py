@@ -157,3 +157,37 @@ def test_webhook_formats_and_forwards():
         srv.shutdown()
     assert got == ["🟢 Alert: BTCUSDT\nAction: buy\nPrice: 41000", "📈 Alert\nRSI crossed 30 on ETH"]
     assert webhook.format_alert('{"foo": 1}') == '📈 Alert\n{"foo": 1}'
+
+
+def test_georgian_mode_and_lari():
+    p = FakeProvider({"AAPL": Quote(210.0, 200.0), "BGEO.L": Quote(5000.0, 4900.0),
+                      "GEL=X": Quote(2.7), "GBPUSD=X": Quote(1.25)})
+    s, sent = fresh(), []
+    assert commands.handle(s, p, "1", "/lang de").text.startswith("Format")
+    r = commands.handle(s, p, "1", "/lang ka")
+    assert r.text.startswith("🇬🇪 ენა: ქართული") and "/price BGEO" in r.text
+    assert commands.handle(s, p, "1", "/price aapl").text == "AAPL: 210.00 (+5.00% დღეს)\n≈ 567.00 ₾"
+    assert commands.handle(s, p, "1", "/price bgeo").text.endswith("≈ 168.75 ₾")       # 5000 pence = £50 = $62.50
+    assert commands.handle(s, p, "1", "/add BGEO above 4000").text == "✅ შეტყობინება #1: BGEO.L 4,000.00-ზე მეტი (ერთჯერადი)"
+    assert commands.handle(s, p, "1", "/count").text == "გაქვს 1 შეტყობინება."
+    assert commands.handle(s, p, "2", "/count").text == "You have 0 alert(s)."          # others stay English
+    assert commands.handle(s, p, "2", "/price aapl").text == "AAPL: 210.00 (+5.00% today)"
+    checker.run(s, p, lambda c, t: sent.append((c, t)))
+    assert sent == [("1", "🔺 BGEO.L ახლა 5,000.00 (≈ 168.75 ₾) (+2.04% დღეს)\n"
+                          "შენი შეტყობინება: 4,000.00-ზე მეტი\n(ერთჯერადი შეტყობინება, წაიშალა)")]
+
+
+def test_georgian_telegram_app_defaults_to_georgian():
+    s = fresh()
+
+    class TG:
+        def __init__(self):
+            self.out = []
+
+        def send(self, chat_id, text, buttons=None):
+            self.out.append(text)
+
+    tg = TG()
+    bot.process_update({"message": {"chat": {"id": 5}, "from": {"language_code": "ka"}, "text": "/count"}},
+                       s, PRICES, tg, set())
+    assert tg.out == ["გაქვს 0 შეტყობინება."]

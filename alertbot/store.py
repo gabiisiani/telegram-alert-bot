@@ -21,6 +21,10 @@ CREATE TABLE IF NOT EXISTS news (
     primed INTEGER NOT NULL DEFAULT 0,
     UNIQUE (chat_id, keyword)
 );
+CREATE TABLE IF NOT EXISTS users (
+    chat_id TEXT PRIMARY KEY,
+    lang TEXT NOT NULL DEFAULT 'en'
+);
 CREATE TABLE IF NOT EXISTS seen_news (
     chat_id TEXT NOT NULL,
     link TEXT NOT NULL,
@@ -61,6 +65,16 @@ class Store:
 
     def delete(self, alert_id: int) -> None:
         self.con.execute("DELETE FROM alerts WHERE id=?", (alert_id,))
+        self.con.commit()
+
+    # ---------- language ----------
+    def lang(self, chat_id: str) -> str | None:
+        row = self.con.execute("SELECT lang FROM users WHERE chat_id=?", (str(chat_id),)).fetchone()
+        return row["lang"] if row else None
+
+    def set_lang(self, chat_id: str, lang: str) -> None:
+        self.con.execute("INSERT INTO users (chat_id, lang) VALUES (?,?) "
+                         "ON CONFLICT(chat_id) DO UPDATE SET lang=excluded.lang", (str(chat_id), lang))
         self.con.commit()
 
     # ---------- news keywords ----------

@@ -1,0 +1,131 @@
+"""Languages and lari (₾) conversion. English and Georgian; add a language by adding a column to TEXT."""
+
+LANGS = ("en", "ka")
+
+# Short names for Georgian companies listed in London (prices there are in pence, GBp)
+ALIASES = {"BGEO": "BGEO.L", "TBCG": "TBCG.L", "TBC": "TBCG.L"}
+
+TEXT = {
+    "help": {
+        "en": """🔔 Price & news alert bot
+
+Price alerts
+/add AAPL above 200 – tell me when AAPL is at or above 200
+/add BTC-USD below 40000 – crypto works too
+/add TSLA move 5 – tell me when TSLA moves 5% in a day
+Add the word repeat at the end to keep the alert after it fires.
+
+/list – your alerts, with a button to remove each
+/count – how many alerts you have
+/remove 3 – remove alert number 3
+/price NVDA – current price
+
+News alerts
+/news add Nvidia – new headlines mentioning Nvidia
+/news list · /news remove 2
+
+/lang ka – ქართული""",
+        "ka": """🔔 ფასებისა და სიახლეების ბოტი
+
+ფასის შეტყობინებები
+/add AAPL above 200 – შეგატყობინებ, როცა AAPL 200-ს მიაღწევს ან გადააჭარბებს
+/add BTC-USD below 40000 – კრიპტოც მუშაობს
+/add TSLA move 5 – შეგატყობინებ, როცა TSLA დღეში 5%-ით შეიცვლება
+ბოლოში დაწერე repeat, რომ შეტყობინება გაშვების შემდეგაც დარჩეს.
+
+/list – შენი შეტყობინებები, წაშლის ღილაკით
+/count – რამდენი შეტყობინება გაქვს
+/remove 3 – წაშალე შეტყობინება #3
+/price NVDA – მიმდინარე ფასი, ლარშიც
+
+ქართული კომპანიები ლონდონის ბირჟაზე
+/price BGEO – Lion Finance (საქართველოს ბანკი)
+/price TBCG – TBC
+
+სიახლეები
+/news add Nvidia – ახალი სტატიები Nvidia-ზე
+/news list · /news remove 2
+
+/lang en – English""",
+    },
+    "add_format": {"en": "Format: /add SYMBOL above|below|move NUMBER [repeat]\nExample: /add AAPL above 200",
+                   "ka": "ფორმატი: /add SYMBOL above|below|move რიცხვი [repeat]\nმაგალითი: /add AAPL above 200"},
+    "positive": {"en": "The number must be above 0.", "ka": "რიცხვი 0-ზე მეტი უნდა იყოს."},
+    "no_symbol": {"en": "I can't find a price for {sym}. Stocks: AAPL. Crypto: BTC-USD.",
+                  "ka": "{sym}-ის ფასი ვერ ვიპოვე. აქციები: AAPL. კრიპტო: BTC-USD."},
+    "added": {"en": "✅ Alert #{id}: {sym} {desc}", "ka": "✅ შეტყობინება #{id}: {sym} {desc}"},
+    "repeats": {"en": " (repeats)", "ka": " (მეორდება)"},
+    "one_time": {"en": " (one-time)", "ka": " (ერთჯერადი)"},
+    "count": {"en": "You have {n} alert(s).", "ka": "გაქვს {n} შეტყობინება."},
+    "list_empty": {"en": "No alerts yet. Try /add AAPL above 200",
+                   "ka": "ჯერ შეტყობინება არ გაქვს. სცადე /add AAPL above 200"},
+    "list_head": {"en": "Your alerts:", "ka": "შენი შეტყობინებები:"},
+    "remove_btn": {"en": "❌ Remove #{id} {sym}", "ka": "❌ წაშლა #{id} {sym}"},
+    "remove_format": {"en": "Format: /remove 3   (numbers are in /list)",
+                      "ka": "ფორმატი: /remove 3   (ნომრები /list-შია)"},
+    "removed": {"en": "🗑 Removed alert #{n}.", "ka": "🗑 შეტყობინება #{n} წაიშალა."},
+    "not_found": {"en": "No alert #{n} in your list.", "ka": "შეტყობინება #{n} შენს სიაში არ არის."},
+    "already_removed": {"en": "Alert #{n} was already removed.", "ka": "შეტყობინება #{n} უკვე წაშლილია."},
+    "price_format": {"en": "Format: /price AAPL", "ka": "ფორმატი: /price AAPL"},
+    "no_price": {"en": "No price for {sym}.", "ka": "{sym}-ის ფასი ვერ ვიპოვე."},
+    "today": {"en": " ({pct:+.2f}% today)", "ka": " ({pct:+.2f}% დღეს)"},
+    "news_added": {"en": "📰 Watching news for “{kw}”.", "ka": "📰 ვადევნებ თვალს სიახლეებს: “{kw}”."},
+    "news_dup": {"en": "Already watching “{kw}”.", "ka": "უკვე ვადევნებ თვალს: “{kw}”."},
+    "news_removed": {"en": "🗑 Removed.", "ka": "🗑 წაიშალა."},
+    "news_missing": {"en": "No keyword #{n}.", "ka": "საკვანძო სიტყვა #{n} არ არის."},
+    "news_empty": {"en": "No news keywords yet. Try /news add Nvidia",
+                   "ka": "ჯერ საკვანძო სიტყვები არ გაქვს. სცადე /news add Nvidia"},
+    "news_head": {"en": "News keywords:", "ka": "საკვანძო სიტყვები:"},
+    "unknown": {"en": "Unknown command. Send /help", "ka": "უცნობი ბრძანება. გაგზავნე /help"},
+    "lang_set": {"en": "🇬🇧 Language: English", "ka": "🇬🇪 ენა: ქართული"},
+    "lang_format": {"en": "Format: /lang en  or  /lang ka", "ka": "ფორმატი: /lang ka  ან  /lang en"},
+    "fired": {"en": "{head} {sym} is {price}{ch}\nYour alert: {desc}",
+              "ka": "{head} {sym} ახლა {price}{ch}\nშენი შეტყობინება: {desc}"},
+    "fired_once": {"en": "\n(one-time alert, now removed)", "ka": "\n(ერთჯერადი შეტყობინება, წაიშალა)"},
+    "above": {"en": "above {v}", "ka": "{v}-ზე მეტი"},
+    "below": {"en": "below {v}", "ka": "{v}-ზე ნაკლები"},
+    "move": {"en": "moves {v}% in a day", "ka": "დღეში {v}%-ით ცვლილება"},
+}
+
+
+def t(lang: str, key: str, **kw) -> str:
+    row = TEXT[key]
+    return row.get(lang, row["en"]).format(**kw)
+
+
+def resolve(symbol: str) -> str:
+    s = symbol.upper()
+    return ALIASES.get(s, s)
+
+
+# ---------- lari ----------
+
+def fx_chain(symbol: str) -> tuple[list[str], float] | None:
+    """Yahoo FX pairs whose rates multiply a price into lari, plus a unit factor.
+    London (.L) prices are in pence: pence → pounds → dollars → lari. Other exchanges are skipped."""
+    s = symbol.upper()
+    if s.endswith(".L"):
+        return ["GBPUSD=X", "GEL=X"], 0.01
+    if s.endswith("-USD") or s.replace("-", "").isalpha():   # US stocks/ETFs and crypto priced in dollars
+        return ["GEL=X"], 1.0                               # GEL=X is Yahoo's USD→GEL rate
+    return None
+
+
+def in_gel(symbol: str, price: float, provider) -> float | None:
+    chain = fx_chain(symbol)
+    if not chain:
+        return None
+    try:
+        rates = provider.quotes(chain[0])
+    except Exception:
+        return None
+    if any(p not in rates for p in chain[0]):
+        return None
+    value = price * chain[1]
+    for p in chain[0]:
+        value *= rates[p].price
+    return value
+
+
+def money(x: float) -> str:
+    return f"{x:,.2f}"
