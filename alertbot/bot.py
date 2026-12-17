@@ -6,7 +6,7 @@ import requests
 
 from . import checker, commands, news, webhook
 from .config import Config, load
-from .prices import YahooProvider
+from .prices import default_provider
 from .store import Store
 from .telegram import Telegram
 
@@ -40,7 +40,7 @@ def process_update(u: dict, store, provider, tg, allowed: set[str]) -> None:
 
 
 def run(cfg: Config, provider=None) -> None:
-    store, provider, tg = Store(cfg.db_path), provider or YahooProvider(), Telegram(cfg.token)
+    store, provider, tg = Store(cfg.db_path), provider or default_provider(cfg.alpaca_key, cfg.alpaca_secret, cfg.use_yahoo), Telegram(cfg.token)
     tg.set_commands(commands.MENU)
     log.info("Bot running. Send /help in Telegram. Ctrl+C to stop.")
     offset, next_price, next_news = None, 0.0, 0.0

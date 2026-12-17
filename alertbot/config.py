@@ -15,6 +15,9 @@ class Config:
     webhook_port: int = 0                                    # 0 = TradingView webhook off
     webhook_secret: str = ""
     webhook_chats: list[str] = field(default_factory=list)   # where webhook alerts go
+    alpaca_key: str = ""                                     # US stock prices from Alpaca instead of Yahoo
+    alpaca_secret: str = ""
+    use_yahoo: bool = True                                   # Yahoo fills the gaps (gold, London, search)
 
 
 def load() -> Config:
@@ -33,4 +36,7 @@ def load() -> Config:
         webhook_port=int(os.getenv("WEBHOOK_PORT", "0") or 0),
         webhook_secret=os.getenv("WEBHOOK_SECRET", "").strip(),
         webhook_chats=[c.strip() for c in os.getenv("WEBHOOK_CHAT_IDS", "").split(",") if c.strip()],
+        alpaca_key=os.getenv("ALPACA_API_KEY", "").strip(),
+        alpaca_secret=os.getenv("ALPACA_SECRET_KEY", "").strip(),
+        use_yahoo=os.getenv("USE_YAHOO", "1").strip() not in ("0", "false", "no"),
     )
