@@ -32,6 +32,8 @@ def process_update(u: dict, store, provider, tg, allowed: set[str]) -> None:
     if allowed and chat_id not in allowed:
         log.info("ignored chat %s", chat_id)
         return
+    if store.lang(chat_id) is None and (msg.get("from") or {}).get("language_code") == "ka":
+        store.set_lang(chat_id, "ka")                       # Georgian Telegram app → Georgian replies
     reply = commands.handle(store, provider, chat_id, text)
     if reply:
         tg.send(chat_id, reply.text, reply.buttons)
