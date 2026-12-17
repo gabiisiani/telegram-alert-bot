@@ -26,7 +26,8 @@ A Telegram bot that alerts you when a stock or crypto price crosses your level, 
 - **Georgian news:** `/news add bm.ge` follows Business Media Georgia; Georgian users get Google News Georgia
 - **Morning digest:** `/digest on` sends one summary a day (09:00 by default, `/digest 08:30` to change) with each watched symbol, its move and the top headline
 - **News alerts** by keyword (Google News RSS), each headline sent once, no flood of old news when you add a keyword
-- **Inline buttons** to remove alerts, and a `/` command menu set up automatically
+- **Button menu:** rates, new alerts, your list, the morning digest, news and language all work by tapping, in English and Georgian; typed commands still work
+- **`/` command menu** set up automatically, in both languages
 - **Multi-user** with per-chat alerts, plus an optional allowlist (`ALLOWED_CHAT_IDS`)
 - **SQLite** storage, survives restarts
 - **Resilient:** retries dropped connections, timeouts, rate limits; keeps running through outages

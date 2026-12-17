@@ -41,7 +41,7 @@ class Store:
         self.con.row_factory = sqlite3.Row
         self.con.executescript(SCHEMA)
         for table, column in (("alerts", "ref_price REAL"), ("users", "digest_time TEXT"),
-                              ("users", "digest_last TEXT")):
+                              ("users", "digest_last TEXT"), ("users", "pending TEXT")):
             try:                                             # older databases: add new columns
                 self.con.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
             except sqlite3.OperationalError:
@@ -74,6 +74,24 @@ class Store:
 
     def delete(self, alert_id: int) -> None:
         self.con.execute("DELETE FROM alerts WHERE id=?", (alert_id,))
+        self.con.commit()
+
+    def set_repeat(self, chat_id: str, alert_id: int) -> bool:
+        cur = self.con.execute("UPDATE alerts SET repeat=1 WHERE id=? AND chat_id=?", (alert_id, str(chat_id)))
+        self.con.commit()
+        return cur.rowcount > 0
+
+    # ---------- button steps: what we're waiting for the user to type ----------
+    def pending(self, chat_id: str) -> str | None:
+        row = self.con.execute("SELECT pending FROM users WHERE chat_id=?", (str(chat_id),)).fetchone()
+        return row["pending"] if row else None
+
+    def set_pending(self, chat_id: str, what: str | None) -> None:
+        if what is None:
+            self.con.execute("UPDATE users SET pending=NULL WHERE chat_id=?", (str(chat_id),))
+        else:
+            self.con.execute("INSERT INTO users (chat_id, pending) VALUES (?,?) "
+                             "ON CONFLICT(chat_id) DO UPDATE SET pending=excluded.pending", (str(chat_id), what))
         self.con.commit()
 
     # ---------- language ----------

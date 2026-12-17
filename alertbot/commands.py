@@ -7,6 +7,7 @@ from .checker import describe
 from .i18n import LANGS, LARI_PAIRS, TEXT, in_gel, money, resolve, suggest, t
 
 MENU = [
+    ("menu", "Show the buttons"),
     ("add", "New alert, e.g. /add AAPL above 200"),
     ("list", "Your alerts (tap to remove)"),
     ("count", "How many alerts you have"),
@@ -18,22 +19,45 @@ MENU = [
     ("help", "How to use this bot"),
 ]
 
+MENU_KA = [
+    ("menu", "ღილაკების ჩვენება"),
+    ("add", "ახალი შეტყობინება"),
+    ("list", "შენი შეტყობინებები"),
+    ("count", "რამდენი შეტყობინება გაქვს"),
+    ("remove", "წაშალე შეტყობინება ნომრით"),
+    ("price", "მიმდინარე ფასი ან კურსი"),
+    ("news", "სიახლეები საკვანძო სიტყვით"),
+    ("digest", "დილის მიმოხილვა"),
+    ("lang", "ენა / Language"),
+    ("help", "დახმარება"),
+]
+
 HELP = TEXT["help"]["en"]
 
 KINDS = {"above", "below", "move"}
 
 
 class Reply:
-    def __init__(self, text: str, buttons: list[list[tuple[str, str]]] | None = None):
-        self.text, self.buttons = text, buttons
+    def __init__(self, text: str, buttons: list[list[tuple[str, str]]] | None = None,
+                 keyboard: list[list[str]] | None = None):
+        self.text, self.buttons, self.keyboard = text, buttons, keyboard
 
     def __repr__(self):
         return f"Reply({self.text!r})"
 
 
-def _number(s: str) -> float | None:
+def _number(s: str, decimal_comma: bool = False) -> float | None:
+    """'40,000' → 40000, '2,80' → 2.8 (people in Georgia write decimals with a comma). '2,715' could be either:
+    `decimal_comma` says it's 2.715, which is right for lari rates and percentages."""
+    s = s.strip().strip("$₾% ").replace(" ", "")
+    if 0 <= s.rfind(".") < s.find(","):                     # 1.000,50 → 1000,50
+        s = s.replace(".", "")
+        decimal_comma = True
+    head, comma, tail = s.partition(",")
+    if comma and "," not in tail and "." not in s and (decimal_comma or len(tail) != 3):
+        s = f"{head}.{tail}"
     try:
-        n = float(s.replace(",", "").rstrip("%"))
+        n = float(s.replace(",", ""))
     except ValueError:
         return None
     return n if math.isfinite(n) else None                  # float() also accepts "nan" and "inf"
@@ -50,6 +74,7 @@ COMMAND_ALIASES = {
     "ენა": "lang", "ena": "lang",
     "მიმოხილვა": "digest", "mimokhilva": "digest",
     "დახმარება": "help", "dakhmareba": "help",
+    "მენიუ": "menu", "meniu": "menu",
 }
 # Georgian words allowed inside /add: /დამატება ბიტკოინი ქვემოთ 40000
 WORD_ALIASES = {"ზემოთ": "above", "ზევით": "above", "ქვემოთ": "below", "მოძრაობა": "move",
@@ -82,20 +107,27 @@ def _known(provider, typed: str) -> bool:
 
 def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
            tz: str = "Asia/Tbilisi", now: datetime | None = None) -> Reply | None:
-    cmd, args = parse(text)
-    if not cmd:
-        return None
-    lang = store.lang(chat_id) or default_lang
+    from . import menu
 
-    if cmd in ("start", "help"):
-        return Reply(t(lang, "help"))
+    cmd, args = parse(text)
+    lang = store.lang(chat_id) or default_lang
+    if not cmd:
+        return menu.typed(store, provider, chat_id, text, lang)
+    store.set_pending(chat_id, None)                        # a command ends any half-finished button step
+
+    if cmd in ("start", "menu"):
+        return Reply(t(lang, "welcome"), keyboard=menu.keyboard(lang))
+    if cmd == "help":
+        return Reply(t(lang, "help"), keyboard=menu.keyboard(lang))
+    if not args and cmd in ("add", "price", "digest", "news", "lang"):     # no details typed: show the buttons
+        return menu.open_screen({"add": "new", "price": "rates"}.get(cmd, cmd), store, provider, chat_id, lang)
 
     if cmd == "lang":
         choice = args[0].lower() if args else ""
         if choice not in LANGS:
             return Reply(t(lang, "lang_format"))
         store.set_lang(chat_id, choice)
-        return Reply(t(choice, "lang_set") + "\n\n" + t(choice, "help"))
+        return Reply(t(choice, "lang_set") + "\n\n" + t(choice, "help"), keyboard=menu.keyboard(choice))
 
     if cmd == "add":
         repeat = bool(args) and args[-1].lower() == "repeat"
@@ -110,20 +142,20 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
             if dym:
                 return dym
         symbol, kind, value = resolve(name, provider), args[-2].lower(), _number(args[-1])
+        if symbol in LARI_PAIRS or kind == "move":
+            value = _number(args[-1], decimal_comma=True)
         if value <= 0:
             return Reply(t(lang, "positive"))
         q = provider.quotes([symbol]).get(symbol)
         if not q:
             return Reply(t(lang, "no_symbol", sym=symbol))
-        alert_id = store.add_alert(chat_id, symbol, kind, value, repeat, ref_price=q.price)
-        return Reply(t(lang, "added", id=alert_id, sym=symbol, desc=describe(kind, value, lang, symbol))
-                     + t(lang, "repeats" if repeat else "one_time"))
+        return menu.added_reply(store, chat_id, symbol, kind, value, repeat, q.price, lang)
 
     if cmd == "digest":
         import re
 
         from . import digest
-        sub = args[0].lower() if args else "on"
+        sub = args[0].lower()
 
         def start_digest(hhmm: str) -> None:                # time already passed today → first one tomorrow
             local = now or datetime.now(ZoneInfo(tz))
@@ -166,8 +198,6 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
         return Reply(t(lang, "removed" if store.remove_alert(chat_id, n) else "not_found", n=n))
 
     if cmd == "price":
-        if not args:
-            return Reply(t(lang, "price_format"))
         typed = " ".join(args)
         if not _known(provider, typed):
             dym = _did_you_mean(lang, typed, lambda n: f"/price {n}")
@@ -185,7 +215,7 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
         return Reply(f"{sym}: {money(q.price)}{ch}" + (f"\n≈ {money(gel)} ₾" if gel else ""))
 
     if cmd == "news":
-        sub = args[0].lower() if args else "list"
+        sub = args[0].lower()
         if sub == "add" and len(args) > 1:
             kw = " ".join(args[1:])
             return Reply(t(lang, "news_added" if store.add_news(chat_id, kw) else "news_dup", kw=kw))

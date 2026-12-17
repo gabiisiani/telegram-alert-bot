@@ -47,6 +47,7 @@ News alerts
 /news add bm.ge – every new headline from Business Media Georgia
 /news list · /news remove 2
 
+/menu – show the buttons
 /lang ka – ქართული""",
         "ka": """🔔 ფასებისა და სიახლეების ბოტი
 
@@ -80,6 +81,7 @@ News alerts
 ბრძანებები ქართულადაც: /ფასი ოქრო · /სია · /რაოდენობა
 /დამატება ბიტკოინი ქვემოთ 40000
 
+/menu – ღილაკების ჩვენება
 /lang en – English""",
     },
     "add_format": {"en": "Format: /add SYMBOL above|below|move NUMBER [repeat]\nExample: /add AAPL above 200",
@@ -100,7 +102,6 @@ News alerts
     "removed": {"en": "🗑 Removed alert #{n}.", "ka": "🗑 შეტყობინება #{n} წაიშალა."},
     "not_found": {"en": "No alert #{n} in your list.", "ka": "შეტყობინება #{n} შენს სიაში არ არის."},
     "already_removed": {"en": "Alert #{n} was already removed.", "ka": "შეტყობინება #{n} უკვე წაშლილია."},
-    "price_format": {"en": "Format: /price AAPL", "ka": "ფორმატი: /price AAPL"},
     "no_price": {"en": "No price for {sym}.", "ka": "{sym}-ის ფასი ვერ ვიპოვე."},
     "today": {"en": " ({pct:+.2f}% today)", "ka": " ({pct:+.2f}% დღეს)"},
     "news_added": {"en": "📰 Watching news for “{kw}”.", "ka": "📰 ვადევნებ თვალს სიახლეებს: “{kw}”."},
@@ -134,6 +135,54 @@ News alerts
     "lari_rate": {"en": "💵 {sym}: 1 {cur} = {rate} ₾{ch}\nNational Bank of Georgia official rate",
                   "ka": "💵 {name}: 1 {cur} = {rate} ₾{ch}\nსაქართველოს ეროვნული ბანკის ოფიციალური კურსი"},
     "did_you_mean": {"en": "🤔 I don't know “{q}”. Did you mean:", "ka": "🤔 “{q}” ვერ ვიპოვე. ხომ არ გულისხმობდი:"},
+    # ---------- buttons ----------
+    "welcome": {"en": "👋 Hi! I'll message you when the dollar, euro, bitcoin or a stock reaches your price.\n\n"
+                      "Tap a button below to start 👇\n\nქართულად: /lang ka",
+                "ka": "👋 გამარჯობა! მოგწერ, როცა დოლარი, ევრო, ბიტკოინი ან აქცია შენთვის სასურველ ფასს მიაღწევს.\n\n"
+                      "დასაწყებად აირჩიე ღილაკი ქვემოთ 👇"},
+    "btn_rates": {"en": "💵 Rates", "ka": "💵 კურსი"},
+    "btn_new": {"en": "🔔 New alert", "ka": "🔔 ახალი შეტყობინება"},
+    "btn_list": {"en": "📋 My alerts", "ka": "📋 ჩემი სია"},
+    "btn_digest": {"en": "☀️ Morning summary", "ka": "☀️ დილის მიმოხილვა"},
+    "btn_news": {"en": "📰 News", "ka": "📰 სიახლეები"},
+    "btn_lang": {"en": "🌐 ენა / Language", "ka": "🌐 ენა / Language"},
+    "btn_help": {"en": "❓ Help", "ka": "❓ დახმარება"},
+    "btn_other": {"en": "🔎 Something else", "ka": "🔎 სხვა"},
+    "btn_above": {"en": "🔺 Above", "ka": "🔺 ზემოთ"},
+    "btn_below": {"en": "🔻 Below", "ka": "🔻 ქვემოთ"},
+    "btn_move": {"en": "⚡ Moves by % in a day", "ka": "⚡ დღიური ცვლილება (%)"},
+    "btn_cancel": {"en": "✖️ Cancel", "ka": "✖️ გაუქმება"},
+    "btn_repeat": {"en": "🔁 Repeat", "ka": "🔁 გამეორება"},
+    "btn_digest_now": {"en": "👀 Show now", "ka": "👀 მაჩვენე ახლა"},
+    "btn_digest_off": {"en": "🔕 Turn off", "ka": "🔕 გამორთვა"},
+    "btn_news_add": {"en": "➕ Add a word", "ka": "➕ სიტყვის დამატება"},
+    "pick_symbol": {"en": "What should I watch?", "ka": "რას ვადევნო თვალი?"},
+    "pick_kind": {"en": "{name} is now {price}\n\nWhen should I message you?",
+                  "ka": "{name} ახლა: {price}\n\nროდის მოგწერო?"},
+    "pick_lang": {"en": "Choose a language:", "ka": "აირჩიე ენა:"},
+    "ask_name": {"en": "Type a name or symbol, e.g. Apple, NVDA or BGEO.",
+                 "ka": "დაწერე სახელი ან სიმბოლო, მაგ. Apple, ნვიდია ან BGEO."},
+    "ask_above": {"en": "Type the price, e.g. {ex}\nI'll message you when it reaches that or goes higher.",
+                  "ka": "დაწერე ფასი, მაგ. {ex}\nმოგწერ, როცა ამ ფასს მიაღწევს ან გადააჭარბებს."},
+    "ask_below": {"en": "Type the price, e.g. {ex}\nI'll message you when it falls to that or lower.",
+                  "ka": "დაწერე ფასი, მაგ. {ex}\nმოგწერ, როცა ამ ფასამდე ან უფრო დაბლა დაეცემა."},
+    "ask_move": {"en": "Type the percentage, e.g. {ex}\nI'll message you when it moves that much in a day.",
+                 "ka": "დაწერე პროცენტი, მაგ. {ex}\nმოგწერ, როცა დღეში ამდენი პროცენტით შეიცვლება."},
+    "ask_news": {"en": "Type a word to follow in the news, e.g. Nvidia.",
+                 "ka": "დაწერე სიტყვა, რომელსაც სიახლეებში ვადევნო თვალი, მაგ. Nvidia."},
+    "bad_number": {"en": "I need just a number, like 2.80", "ka": "დაწერე მხოლოდ რიცხვი, მაგ. 2.80"},
+    "name_unknown": {"en": "I can't find “{q}”. Try another name, e.g. Apple or BGEO.",
+                     "ka": "“{q}” ვერ ვიპოვე. სცადე სხვა სახელი, მაგ. Apple ან BGEO."},
+    "cancelled": {"en": "Cancelled.", "ka": "გაუქმდა."},
+    "repeat_on": {"en": "🔁 Alert #{n} will repeat.", "ka": "🔁 შეტყობინება #{n} გამეორდება."},
+    "rates_down": {"en": "I can't get the rates right now. Try again in a minute.",
+                   "ka": "კურსს ახლა ვერ ვიღებ. სცადე ერთ წუთში."},
+    "digest_panel": {"en": "☀️ One message every morning with the prices from your alerts.\nChoose a time:",
+                     "ka": "☀️ ყოველ დილით ერთი შეტყობინება შენი სიის ფასებით.\nაირჩიე დრო:"},
+    "digest_state_on": {"en": "Now: on, {time}", "ka": "ახლა: ჩართულია, {time}"},
+    "digest_state_off": {"en": "Now: off", "ka": "ახლა: გამორთულია"},
+    "news_none": {"en": "📰 I'll send you new headlines about any word you choose.",
+                  "ka": "📰 გამოგიგზავნი ახალ სტატიებს შენ მიერ არჩეულ სიტყვაზე."},
     "above": {"en": "above {v}", "ka": "{v}-ზე მეტი"},
     "below": {"en": "below {v}", "ka": "{v}-ზე ნაკლები"},
     "move": {"en": "moves {v}% in a day", "ka": "დღეში {v}%-ით ცვლილება"},

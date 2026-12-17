@@ -30,7 +30,7 @@ def test_add_list_remove():
 def test_price_and_help():
     s = fresh()
     assert commands.handle(s, PRICES, "1", "/price btc-usd").text == "BTC-USD: 39,000.00 (-7.14% today)"
-    assert "/add AAPL above 200" in commands.handle(s, PRICES, "1", "/start@MyBot").text
+    assert "/add AAPL above 200" in commands.handle(s, PRICES, "1", "/help@MyBot").text
 
 
 def test_checker_one_shot_and_repeat_with_cooldown():
@@ -517,3 +517,140 @@ def test_repeat_lari_alert_waits_for_a_new_rate():
     assert fired(2.7183, 2.95, 0) == ["USD/GEL", "EUR/GEL", "AAPL"]
     assert fired(2.7183, 2.95, 1) == ["AAPL"]                                       # same rates: stocks still repeat
     assert fired(2.7201, 2.95, 2) == ["USD/GEL", "AAPL"]                            # new dollar rate only
+
+
+# ---------- button menu ----------
+
+MARKET = FakeProvider({"USD/GEL": Quote(2.5857, 2.5861), "EUR/GEL": Quote(2.7688, 2.7697), "GEL=X": Quote(2.5857),
+                       "BTC-USD": Quote(45000.0, 44000.0), "AAPL": Quote(210.0, 200.0)})
+
+
+class Chat:
+    """A pretend private chat: say() types a message, press() taps the button with that label."""
+
+    def __init__(self, store=None, chat_id=5, provider=MARKET):
+        self.s, self.id, self.p, self.sent, self.keyboard = store or fresh(), chat_id, provider, [], None
+
+    def send(self, chat_id, text, buttons=None, keyboard=None):
+        self.sent.append((text, buttons or []))
+        self.keyboard = keyboard or self.keyboard
+
+    def answer_callback(self, cid, text=""):
+        pass
+
+    def say(self, text):
+        bot.process_update({"message": {"chat": {"id": self.id}, "text": text}}, self.s, self.p, self, set())
+        return self.sent[-1][0] if self.sent else None
+
+    def press(self, label):
+        data = next(d for row in self.sent[-1][1] for l, d in row if label in l)  # noqa: E741
+        assert len(data.encode()) <= 64                                              # Telegram's limit
+        bot.process_update({"callback_query": {"id": "q", "data": data, "message": {"chat": {"id": self.id}}}},
+                           self.s, self.p, self, set())
+        return self.sent[-1][0]
+
+
+def test_menu_new_alert_in_georgian_by_tapping():
+    c = Chat()
+    c.say("/lang ka")
+    assert c.keyboard[0] == ["💵 კურსი", "🔔 ახალი შეტყობინება"]
+    assert c.say("🔔 ახალი შეტყობინება") == "რას ვადევნო თვალი?"
+    assert "2.5857 ₾" in c.press("დოლარი")
+    assert "მაგ. 2.64" in c.press("ზემოთ")
+    assert c.say("ორი") == "დაწერე მხოლოდ რიცხვი, მაგ. 2.80"                         # still waiting for a number
+    assert c.say("2,80") == "✅ შეტყობინება #1: USD/GEL 2.8000-ზე მეტი (ერთჯერადი)"
+    assert c.press("გამეორება") == "🔁 შეტყობინება #1 გამეორდება."
+    assert [(a["symbol"], a["kind"], a["value"], a["repeat"]) for a in c.s.alerts("5")] == [("USD/GEL", "above", 2.8, 1)]
+    n = len(c.sent)
+    c.say("3")                                                                       # finished: numbers do nothing
+    assert len(c.sent) == n
+
+
+def test_menu_other_symbol_typo_and_cancel():
+    c = Chat()
+    c.say("/start")
+    c.say("🔔 New alert")
+    c.press("Something else")
+    assert "can't find" in c.say("zzzzqqq")
+    assert c.say("btcoin").startswith("🤔")
+    assert "$45,000.00" in c.press("bitcoin")
+    c.press("Below")
+    assert c.press("Cancel") == "Cancelled."
+    n = len(c.sent)
+    c.say("40000")
+    assert len(c.sent) == n and c.s.alerts() == []
+    c.say("/add")
+    c.press("Something else")
+    c.say("apple")
+    c.press("Moves by")
+    assert c.say("5%").startswith("✅ Alert #1: AAPL moves 5% in a day")
+
+
+def test_menu_command_or_menu_button_ends_a_half_finished_step():
+    for escape in ("/count", "📋 My alerts"):
+        c = Chat()
+        c.say("/add")
+        c.press("Dollar")
+        c.press("Above")
+        c.say(escape)
+        c.say("2.80")
+        assert c.s.alerts() == []
+
+
+def test_menu_rates_digest_news_and_language():
+    c = Chat()
+    assert c.say("/price").startswith("💵 Dollar: 2.5857 ₾ (-0.02% today)") and "Gold" not in c.sent[-1][0]
+    assert Chat(provider=FakeProvider({})).say("💵 Rates").startswith("I can't get the rates")
+    assert "Now: off" in c.say("/digest")                                            # looking doesn't switch it on
+    assert c.s.digest_time("5") is None
+    assert "08:00" in c.press("08:00") and c.s.digest_time("5") == "08:00"
+    assert "Now: on, 08:00" in c.say("☀️ Morning summary")
+    assert c.press("Turn off") == "Morning digest off."
+    c.say("📰 News")
+    c.press("Add a word")
+    assert "“Nvidia”" in c.say("Nvidia")
+    assert "• Nvidia" in c.say("/news")
+    c.press("❌ Nvidia")
+    assert c.s.news("5") == []
+    c.say("🌐 ენა / Language")
+    c.press("ქართული")
+    assert c.s.lang("5") == "ka" and c.keyboard[0][0] == "💵 კურსი"
+
+
+def test_menu_chats_are_separate_and_groups_get_no_keyboard():
+    s = fresh()
+    a, b, group = Chat(s, 5), Chat(s, 6), Chat(s, -100)
+    a.say("/add")
+    a.press("Dollar")
+    a.press("Above")
+    b.say("2.80")
+    assert b.sent == [] and s.alerts() == []                                         # b's number isn't a's answer
+    a.say("2.80")
+    from alertbot import menu
+    assert "No alert #1" in menu.tap(s, MARKET, "6", "rep:1").text
+    group.say("/start")
+    assert group.sent and group.keyboard is None
+
+
+def test_numbers_with_decimal_commas():
+    n = commands._number
+    assert (n("2,80"), n("40,000"), n("1,234,567.5"), n("40 000"), n("2.80 ₾"), n("$5")) == (
+        2.8, 40000, 1234567.5, 40000, 2.8, 5)
+    assert n("1.000,50") == 1000.5 and n("1,000.50") == 1000.5
+    assert n("2,715") == 2715 and n("2,715", decimal_comma=True) == 2.715
+    s = fresh()
+    assert "USD/GEL above 2.7150" in commands.handle(s, MARKET, "1", "/add dollar above 2,715").text
+
+
+def test_telegram_keyboard_format(monkeypatch):
+    import json
+
+    from alertbot.telegram import Telegram
+
+    calls, tg = [], Telegram("T")
+    monkeypatch.setattr(tg, "call", lambda method, **kw: calls.append(kw))
+    tg.send(1, "hi", keyboard=[["A", "B"]])
+    assert json.loads(calls[0]["reply_markup"])["keyboard"] == [[{"text": "A"}, {"text": "B"}]]
+    tg.set_commands(commands.MENU_KA, lang="ka")
+    assert calls[1]["language_code"] == "ka"
+    assert [c for c, _ in commands.MENU] == [c for c, _ in commands.MENU_KA]

@@ -4,7 +4,7 @@ import time
 
 import requests
 
-from . import checker, commands, digest, news, webhook
+from . import checker, commands, digest, menu, news, webhook
 from .config import Config, load
 from .prices import default_provider
 from .store import Store
@@ -22,9 +22,11 @@ def process_update(u: dict, store, provider, tg, allowed: set[str], tz: str = "A
         data = cq.get("data", "")
         if data.startswith("cmd:"):                          # "Did you mean…" button: run the corrected command
             tg.answer_callback(cq["id"])
-            reply = commands.handle(store, provider, chat_id, data[4:], tz=tz)
-            if reply:
-                tg.send(chat_id, reply.text, reply.buttons)
+            _reply(tg, chat_id, commands.handle(store, provider, chat_id, data[4:], tz=tz))
+            return
+        if not data.startswith("rm:"):                      # menu buttons
+            tg.answer_callback(cq["id"])
+            _reply(tg, chat_id, menu.tap(store, provider, chat_id, data))
             return
         result = commands.handle_button(store, chat_id, data)
         tg.answer_callback(cq["id"], result)
@@ -41,8 +43,15 @@ def process_update(u: dict, store, provider, tg, allowed: set[str], tz: str = "A
         return
     if store.lang(chat_id) is None and (msg.get("from") or {}).get("language_code") == "ka":
         store.set_lang(chat_id, "ka")                       # Georgian Telegram app → Georgian replies
-    reply = commands.handle(store, provider, chat_id, text, tz=tz)
-    if reply:
+    _reply(tg, chat_id, commands.handle(store, provider, chat_id, text, tz=tz))
+
+
+def _reply(tg, chat_id: str, reply) -> None:
+    if not reply:
+        return
+    if reply.keyboard and not chat_id.startswith("-"):      # the menu keyboard is for private chats, not groups
+        tg.send(chat_id, reply.text, reply.buttons, keyboard=reply.keyboard)
+    else:
         tg.send(chat_id, reply.text, reply.buttons)
 
 
@@ -60,6 +69,10 @@ def deliver(tg, chat_id, text, buttons=None) -> bool:
 def run(cfg: Config, provider=None) -> None:
     store, provider, tg = Store(cfg.db_path), provider or default_provider(cfg.alpaca_key, cfg.alpaca_secret, cfg.use_yahoo), Telegram(cfg.token)
     tg.set_commands(commands.MENU)
+    try:
+        tg.set_commands(commands.MENU_KA, lang="ka")
+    except requests.RequestException as e:                  # only the translated `/` menu: not worth stopping for
+        log.warning("Georgian command menu not set: %s", e)
     log.info("Bot running. Send /help in Telegram. Ctrl+C to stop.")
     offset, next_price, next_news = None, 0.0, 0.0
 
