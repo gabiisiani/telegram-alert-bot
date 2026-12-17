@@ -111,6 +111,7 @@ News alerts
     "since": {"en": "since {then} · now {now}", "ka": "{then}-დან · ახლა {now}"},
     "why": {"en": "📰 Why? Latest news:", "ka": "📰 რატომ? ბოლო სიახლე:"},
     "read": {"en": "Read ↗", "ka": "წაკითხვა ↗"},
+    "did_you_mean": {"en": "🤔 I don't know “{q}”. Did you mean:", "ka": "🤔 “{q}” ვერ ვიპოვე. ხომ არ გულისხმობდი:"},
     "above": {"en": "above {v}", "ka": "{v}-ზე მეტი"},
     "below": {"en": "below {v}", "ka": "{v}-ზე ნაკლები"},
     "move": {"en": "moves {v}% in a day", "ka": "დღეში {v}%-ით ცვლილება"},
@@ -120,6 +121,21 @@ News alerts
 def t(lang: str, key: str, **kw) -> str:
     row = TEXT[key]
     return row.get(lang, row["en"]).format(**kw)
+
+
+def suggest(text: str, n: int = 3) -> list[str]:
+    """Close spellings of known names: 'btcoin' → ['bitcoin']. One suggestion per symbol."""
+    import difflib
+
+    key = " ".join(text.split()).lower()
+    if key in ALIASES:
+        return []
+    out, seen = [], set()
+    for name in difflib.get_close_matches(key, ALIASES.keys(), n=8, cutoff=0.7):
+        if ALIASES[name] not in seen:
+            seen.add(ALIASES[name])
+            out.append(name)
+    return out[:n]
 
 
 def resolve(symbol: str, provider=None) -> str:
