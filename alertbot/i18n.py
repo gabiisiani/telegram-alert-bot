@@ -2,8 +2,18 @@
 
 LANGS = ("en", "ka")
 
-# Short names for Georgian companies listed in London (prices there are in pence, GBp)
-ALIASES = {"BGEO": "BGEO.L", "TBCG": "TBCG.L", "TBC": "TBCG.L"}
+# Names people actually type → Yahoo symbols. Keys are lowercase; Georgian works too.
+# Georgian companies trade in London, where prices are in pence (GBp).
+ALIASES = {
+    "bgeo": "BGEO.L", "tbcg": "TBCG.L", "tbc": "TBCG.L",
+    "apple": "AAPL", "nvidia": "NVDA", "tesla": "TSLA", "microsoft": "MSFT", "amazon": "AMZN",
+    "google": "GOOGL", "meta": "META", "anthropic": "ANT", "lockheed": "LMT",
+    "btc": "BTC-USD", "bitcoin": "BTC-USD", "ბიტკოინი": "BTC-USD",
+    "eth": "ETH-USD", "ethereum": "ETH-USD", "ეთერიუმი": "ETH-USD",
+    "sol": "SOL-USD", "solana": "SOL-USD",
+    "gold": "GC=F", "ოქრო": "GC=F", "silver": "SI=F", "ვერცხლი": "SI=F",
+}
+USD_PRICED = {"GC=F", "SI=F"}                               # gold and silver futures, in dollars
 
 TEXT = {
     "help": {
@@ -41,6 +51,8 @@ News alerts
 ქართული კომპანიები ლონდონის ბირჟაზე
 /price BGEO – Lion Finance (საქართველოს ბანკი)
 /price TBCG – TBC
+
+სახელებიც მუშაობს: /price bitcoin · /price ოქრო · /price apple
 
 სიახლეები
 /news add Nvidia – ახალი სტატიები Nvidia-ზე
@@ -94,8 +106,7 @@ def t(lang: str, key: str, **kw) -> str:
 
 
 def resolve(symbol: str) -> str:
-    s = symbol.upper()
-    return ALIASES.get(s, s)
+    return ALIASES.get(symbol.strip().lower(), symbol.strip().upper())
 
 
 # ---------- lari ----------
@@ -106,7 +117,7 @@ def fx_chain(symbol: str) -> tuple[list[str], float] | None:
     s = symbol.upper()
     if s.endswith(".L"):
         return ["GBPUSD=X", "GEL=X"], 0.01
-    if s.endswith("-USD") or s.replace("-", "").isalpha():   # US stocks/ETFs and crypto priced in dollars
+    if s in USD_PRICED or s.endswith("-USD") or s.replace("-", "").isalpha():   # US stocks/ETFs and crypto priced in dollars
         return ["GEL=X"], 1.0                               # GEL=X is Yahoo's USD→GEL rate
     return None
 

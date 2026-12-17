@@ -191,3 +191,15 @@ def test_georgian_telegram_app_defaults_to_georgian():
     bot.process_update({"message": {"chat": {"id": 5}, "from": {"language_code": "ka"}, "text": "/count"}},
                        s, PRICES, tg, set())
     assert tg.out == ["გაქვს 0 შეტყობინება."]
+
+
+def test_names_and_lowercase_work():
+    p = FakeProvider({"AAPL": Quote(210.0), "BTC-USD": Quote(43800.0), "GC=F": Quote(3640.0), "GEL=X": Quote(2.7)})
+    s = fresh()
+    assert commands.handle(s, p, "1", "/price aapl").text == "AAPL: 210.00"
+    assert commands.handle(s, p, "1", "/price Apple").text == "AAPL: 210.00"
+    assert commands.handle(s, p, "1", "/price btc").text == "BTC-USD: 43,800.00"
+    commands.handle(s, p, "1", "/lang ka")
+    assert commands.handle(s, p, "1", "/price ბიტკოინი").text == "BTC-USD: 43,800.00\n≈ 118,260.00 ₾"
+    assert commands.handle(s, p, "1", "/price ოქრო").text == "GC=F: 3,640.00\n≈ 9,828.00 ₾"
+    assert commands.handle(s, p, "1", "/add bitcoin below 40000").text.startswith("✅ შეტყობინება #1: BTC-USD")
