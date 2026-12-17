@@ -4,7 +4,7 @@ import time
 
 import requests
 
-from . import checker, commands, news, webhook
+from . import checker, commands, digest, news, webhook
 from .config import Config, load
 from .prices import default_provider
 from .store import Store
@@ -86,6 +86,10 @@ def run(cfg: Config, provider=None) -> None:
             if n:
                 log.info("%d alert(s) fired", n)
             next_price = now + cfg.check_interval
+        try:
+            digest.run(store, provider, send, cfg.timezone, headline=news.why)
+        except Exception as e:
+            log.warning("digest failed: %s", e)
         if now >= next_news:
             news.run(store, send)
             next_news = now + cfg.news_interval

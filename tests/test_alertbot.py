@@ -285,3 +285,26 @@ def test_did_you_mean_for_typos():
     bot.process_update({"callback_query": {"id": "x", "data": "cmd:/price bitcoin",
                                            "message": {"chat": {"id": 1}}}}, s, p, tg, set())
     assert tg.out == ["BTC-USD: 43,800.00"]
+
+
+def test_morning_digest():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from alertbot import digest
+    p = FakeProvider({"BTC-USD": Quote(44000.0, 43000.0), "NVDA": Quote(123.0, 125.0)})
+    s, sent = fresh(), []
+    assert commands.handle(s, p, "1", "/digest now").text.startswith("Nothing to show")
+    commands.handle(s, p, "1", "/add bitcoin below 40000")
+    commands.handle(s, p, "1", "/add nvidia below 100")
+    assert commands.handle(s, p, "1", "/digest 08:30").text.startswith("☀️ Morning digest on: every day at 08:30")
+    tz = ZoneInfo("Asia/Tbilisi")
+    head = lambda sym, lang: {"title": f"{sym} news", "source": "CNN"}  # noqa: E731
+    assert digest.run(s, p, lambda c, txt: sent.append(txt), headline=head,
+                      now=datetime(2026, 12, 18, 8, 0, tzinfo=tz)) == 0              # too early
+    assert digest.run(s, p, lambda c, txt: sent.append(txt), headline=head,
+                      now=datetime(2026, 12, 18, 8, 31, tzinfo=tz)) == 1
+    assert digest.run(s, p, lambda c, txt: sent.append(txt), headline=head,
+                      now=datetime(2026, 12, 18, 9, 0, tzinfo=tz)) == 0              # once a day
+    assert "BTC-USD: 44,000.00 ▲ +2.33%" in sent[0] and "📰 NVDA news (CNN)" in sent[0]
+    assert commands.handle(s, p, "1", "/digest off").text == "Morning digest off."

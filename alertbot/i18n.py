@@ -32,6 +32,7 @@ Add the word repeat at the end to keep the alert after it fires.
 
 /list – your alerts, with a button to remove each
 /count – how many alerts you have
+/digest on – a morning summary every day at 09:00
 /remove 3 – remove alert number 3
 /price NVDA – current price
 
@@ -51,6 +52,7 @@ News alerts
 
 /list – შენი შეტყობინებები, წაშლის ღილაკით
 /count – რამდენი შეტყობინება გაქვს
+/digest on – დილის მიმოხილვა ყოველდღე 09:00-ზე
 /remove 3 – წაშალე შეტყობინება #3
 /price NVDA – მიმდინარე ფასი, ლარშიც
 
@@ -111,6 +113,14 @@ News alerts
     "since": {"en": "since {then} · now {now}", "ka": "{then}-დან · ახლა {now}"},
     "why": {"en": "📰 Why? Latest news:", "ka": "📰 რატომ? ბოლო სიახლე:"},
     "read": {"en": "Read ↗", "ka": "წაკითხვა ↗"},
+    "digest_head": {"en": "☀️ Good morning! Your watchlist:", "ka": "☀️ დილა მშვიდობისა! შენი სია:"},
+    "digest_on": {"en": "☀️ Morning digest on: every day at {time} (Tbilisi time). /digest off to stop.",
+                  "ka": "☀️ დილის მიმოხილვა ჩართულია: ყოველდღე {time}-ზე. /digest off – გამორთვა."},
+    "digest_off": {"en": "Morning digest off.", "ka": "დილის მიმოხილვა გამორთულია."},
+    "digest_format": {"en": "Format: /digest on · /digest 08:30 · /digest off · /digest now",
+                      "ka": "ფორმატი: /digest on · /digest 08:30 · /digest off · /digest now"},
+    "digest_empty": {"en": "Nothing to show yet: add an alert first, e.g. /add bitcoin below 40000",
+                     "ka": "ჯერ არაფერია: ჯერ დაამატე შეტყობინება, მაგ. /add bitcoin below 40000"},
     "did_you_mean": {"en": "🤔 I don't know “{q}”. Did you mean:", "ka": "🤔 “{q}” ვერ ვიპოვე. ხომ არ გულისხმობდი:"},
     "above": {"en": "above {v}", "ka": "{v}-ზე მეტი"},
     "below": {"en": "below {v}", "ka": "{v}-ზე ნაკლები"},

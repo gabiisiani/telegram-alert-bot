@@ -9,6 +9,7 @@ MENU = [
     ("remove", "Remove an alert by number"),
     ("price", "Current price, e.g. /price BTC-USD"),
     ("news", "Keyword news alerts: /news add Tesla"),
+    ("digest", "Morning summary: /digest on"),
     ("lang", "Language: /lang ka · /lang en"),
     ("help", "How to use this bot"),
 ]
@@ -42,6 +43,7 @@ COMMAND_ALIASES = {
     "წაშლა": "remove", "washla": "remove", "tsashla": "remove",
     "სიახლეები": "news", "siakhleebi": "news",
     "ენა": "lang", "ena": "lang",
+    "მიმოხილვა": "digest", "mimokhilva": "digest",
     "დახმარება": "help", "dakhmareba": "help",
 }
 # Georgian words allowed inside /add: /დამატება ბიტკოინი ქვემოთ 40000
@@ -109,6 +111,25 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en") -
         alert_id = store.add_alert(chat_id, symbol, kind, value, repeat, ref_price=q.price)
         return Reply(t(lang, "added", id=alert_id, sym=symbol, desc=describe(kind, value, lang))
                      + t(lang, "repeats" if repeat else "one_time"))
+
+    if cmd == "digest":
+        import re
+
+        from . import digest
+        sub = args[0].lower() if args else "on"
+        if sub in ("on", "ჩართვა"):
+            store.set_digest(chat_id, "09:00")
+            return Reply(t(lang, "digest_on", time="09:00"))
+        if re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", sub):
+            hhmm = sub.zfill(5)
+            store.set_digest(chat_id, hhmm)
+            return Reply(t(lang, "digest_on", time=hhmm))
+        if sub in ("off", "გამორთვა"):
+            store.set_digest(chat_id, None)
+            return Reply(t(lang, "digest_off"))
+        if sub in ("now", "ახლა"):
+            return Reply(digest.build(store, provider, chat_id) or t(lang, "digest_empty"))
+        return Reply(t(lang, "digest_format"))
 
     if cmd == "count":
         return Reply(t(lang, "count", n=len(store.alerts(chat_id))))

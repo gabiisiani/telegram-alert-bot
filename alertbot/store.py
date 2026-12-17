@@ -40,10 +40,12 @@ class Store:
         self.con = sqlite3.connect(path)
         self.con.row_factory = sqlite3.Row
         self.con.executescript(SCHEMA)
-        try:                                                 # older databases: add the new column
-            self.con.execute("ALTER TABLE alerts ADD COLUMN ref_price REAL")
-        except sqlite3.OperationalError:
-            pass
+        for table, column in (("alerts", "ref_price REAL"), ("users", "digest_time TEXT"),
+                              ("users", "digest_last TEXT")):
+            try:                                             # older databases: add new columns
+                self.con.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
+            except sqlite3.OperationalError:
+                pass
 
     # ---------- price alerts ----------
     def add_alert(self, chat_id: str, symbol: str, kind: str, value: float, repeat: bool = False,
@@ -82,6 +84,19 @@ class Store:
     def set_lang(self, chat_id: str, lang: str) -> None:
         self.con.execute("INSERT INTO users (chat_id, lang) VALUES (?,?) "
                          "ON CONFLICT(chat_id) DO UPDATE SET lang=excluded.lang", (str(chat_id), lang))
+        self.con.commit()
+
+    # ---------- morning digest ----------
+    def set_digest(self, chat_id: str, hhmm: str | None) -> None:
+        self.con.execute("INSERT INTO users (chat_id) VALUES (?) ON CONFLICT(chat_id) DO NOTHING", (str(chat_id),))
+        self.con.execute("UPDATE users SET digest_time=?, digest_last=NULL WHERE chat_id=?", (hhmm, str(chat_id)))
+        self.con.commit()
+
+    def digest_users(self) -> list[sqlite3.Row]:
+        return self.con.execute("SELECT * FROM users WHERE digest_time IS NOT NULL").fetchall()
+
+    def mark_digest(self, chat_id: str, day: str) -> None:
+        self.con.execute("UPDATE users SET digest_last=? WHERE chat_id=?", (day, str(chat_id)))
         self.con.commit()
 
     # ---------- news keywords ----------
