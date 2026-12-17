@@ -20,7 +20,7 @@ def build(store, provider, chat_id: str, headline=None) -> str | None:
         arrow = "▲" if (q.change_pct or 0) > 0 else "▼" if (q.change_pct or 0) < 0 else "•"
         ch = f" {arrow} {q.change_pct:+.2f}%" if q.change_pct is not None else ""
         gel = in_gel(s, q.price, provider) if lang == "ka" else None
-        lines.append(f"\n{s}: {money(q.price)}{ch}" + (f" (≈ {money(gel)} ₾)" if gel else ""))
+        lines.append(f"\n{s}: {money(q.price, s)}{ch}" + (f" (≈ {money(gel)} ₾)" if gel else ""))
         if headline:
             try:
                 h = headline(s, lang)

@@ -17,8 +17,13 @@ ALIASES = {
     "ამაზონი": "AMZN", "გუგლი": "GOOGL", "მეტა": "META", "ნეტფლიქსი": "NFLX", "ანთროპიკი": "ANT",
     "ლოკჰიდი": "LMT", "ლოკჰიდ მარტინი": "LMT", "სოლანა": "SOL-USD",
     "საქართველოს ბანკი": "BGEO.L", "ლაიონ ფაინენსი": "BGEO.L", "თიბისი": "TBCG.L",
+    # Lari exchange rates (National Bank of Georgia official rate)
+    "დოლარი": "USD/GEL", "dollar": "USD/GEL", "usd": "USD/GEL", "usdgel": "USD/GEL", "usd/gel": "USD/GEL",
+    "ევრო": "EUR/GEL", "euro": "EUR/GEL", "eur": "EUR/GEL", "eurgel": "EUR/GEL", "eur/gel": "EUR/GEL",
 }
 USD_PRICED = {"GC=F", "SI=F"}                               # gold and silver futures, in dollars
+# Lari per one unit of the currency. Rates are published to 4 decimals, so they are shown that way.
+LARI_PAIRS = {"USD/GEL": ("USD", "დოლარი"), "EUR/GEL": ("EUR", "ევრო")}
 
 TEXT = {
     "help": {
@@ -35,6 +40,7 @@ Add the word repeat at the end to keep the alert after it fires.
 /digest on – a morning summary every day at 09:00
 /remove 3 – remove alert number 3
 /price NVDA – current price
+/price dollar · /price euro – lari rate (National Bank of Georgia)
 
 News alerts
 /news add Nvidia – new headlines mentioning Nvidia
@@ -59,6 +65,10 @@ News alerts
 ქართული კომპანიები ლონდონის ბირჟაზე
 /price BGEO – Lion Finance (საქართველოს ბანკი)
 /price TBCG – TBC
+
+ლარის კურსი (ეროვნული ბანკი)
+/price დოლარი · /price ევრო
+/add დოლარი ზემოთ 2.80 – შეგატყობინებ, როცა დოლარი 2.80 ₾-ს გადააჭარბებს
 
 სახელებიც მუშაობს: /price მაიკროსოფტი · /price ოქრო · /price საქართველოს ბანკი
 
@@ -121,6 +131,8 @@ News alerts
                       "ka": "ფორმატი: /digest on · /digest 08:30 · /digest off · /digest now"},
     "digest_empty": {"en": "Nothing to show yet: add an alert first, e.g. /add bitcoin below 40000",
                      "ka": "ჯერ არაფერია: ჯერ დაამატე შეტყობინება, მაგ. /add bitcoin below 40000"},
+    "lari_rate": {"en": "💵 {sym}: 1 {cur} = {rate} ₾{ch}\nNational Bank of Georgia official rate",
+                  "ka": "💵 {name}: 1 {cur} = {rate} ₾{ch}\nსაქართველოს ეროვნული ბანკის ოფიციალური კურსი"},
     "did_you_mean": {"en": "🤔 I don't know “{q}”. Did you mean:", "ka": "🤔 “{q}” ვერ ვიპოვე. ხომ არ გულისხმობდი:"},
     "above": {"en": "above {v}", "ka": "{v}-ზე მეტი"},
     "below": {"en": "below {v}", "ka": "{v}-ზე ნაკლები"},
@@ -194,8 +206,8 @@ def in_gel(symbol: str, price: float, provider) -> float | None:
     return value
 
 
-def money(x: float) -> str:
-    return f"{x:,.2f}"
+def money(x: float, symbol: str = "") -> str:
+    return f"{x:,.4f}" if symbol in LARI_PAIRS else f"{x:,.2f}"
 
 
 def clock(ts: float, tz: str = "Asia/Tbilisi", now: float | None = None) -> str:

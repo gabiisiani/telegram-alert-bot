@@ -422,3 +422,63 @@ def test_add_rejects_nan_and_infinity():
     for bad in ("nan", "inf", "-inf", "1e999"):
         assert commands.handle(s, PRICES, "1", f"/add AAPL above {bad}").text.startswith("Format:")
     assert s.alerts() == []
+
+
+LARI = FakeProvider({"USD/GEL": Quote(2.7183, 2.7100), "EUR/GEL": Quote(2.9512, 2.9600)})
+
+
+def test_nbg_answers_dollar_and_euro_with_daily_change(monkeypatch):
+    from alertbot import prices
+
+    monkeypatch.setattr(prices, "_get", lambda url, **kw: [{"currencies": [
+        {"code": "USD", "quantity": 1, "rate": 2.7183, "diff": 0.0083},
+        {"code": "EUR", "quantity": 1, "rate": 2.9512, "diff": -0.0088},
+        {"code": "JPY", "quantity": 100, "rate": 1.8}]}])
+    q = prices.NBGProvider().quotes(["USD/GEL", "EUR/GEL", "AAPL"])
+    assert set(q) == {"USD/GEL", "EUR/GEL"}                                         # AAPL is left for others
+    assert q["USD/GEL"].price == 2.7183 and round(q["USD/GEL"].prev_close, 4) == 2.71
+    assert round(q["EUR/GEL"].change_pct, 2) == -0.3
+    assert prices.NBGProvider().quotes(["AAPL"]) == {}                              # no request for nothing
+
+
+def test_nbg_without_diff_still_gives_rate(monkeypatch):
+    from alertbot import prices
+
+    monkeypatch.setattr(prices, "_get", lambda url, **kw: [{"currencies": [{"code": "USD", "rate": 2.72}]}])
+    q = prices.NBGProvider().quotes(["USD/GEL"])
+    assert q["USD/GEL"].price == 2.72 and q["USD/GEL"].change_pct is None
+
+
+def test_lari_rate_price_in_english_and_georgian():
+    s = fresh()
+    assert commands.handle(s, LARI, "1", "/price dollar").text == (
+        "💵 USD/GEL: 1 USD = 2.7183 ₾ (+0.31% today)\nNational Bank of Georgia official rate")
+    assert commands.handle(s, LARI, "1", "/price დოლარი").text.startswith("💵 USD/GEL: 1 USD = 2.7183 ₾")
+    commands.handle(s, LARI, "1", "/lang ka")
+    assert commands.handle(s, LARI, "1", "/price ევრო").text == (
+        "💵 ევრო: 1 EUR = 2.9512 ₾ (-0.30% დღეს)\nსაქართველოს ეროვნული ბანკის ოფიციალური კურსი")
+    assert commands.handle(s, LARI, "1", "/ფასი დოლარი").text.startswith("💵 დოლარი: 1 USD = 2.7183 ₾")
+    assert "≈" not in commands.handle(s, LARI, "1", "/price eur").text              # no lari-to-lari conversion
+
+
+def test_lari_rate_alerts_add_list_and_fire():
+    s, sent = fresh(), []
+    assert commands.handle(s, LARI, "1", "/add დოლარი above 2.715").text == (
+        "✅ Alert #1: USD/GEL above 2.7150 (one-time)")
+    commands.handle(s, LARI, "2", "/lang ka")
+    assert commands.handle(s, LARI, "2", "/დამატება ევრო ქვემოთ 2.96 გამეორება").text == (
+        "✅ შეტყობინება #2: EUR/GEL 2.9600-ზე ნაკლები (მეორდება)")
+    assert "#2 EUR/GEL 2.9600-ზე ნაკლები 🔁" in commands.handle(s, LARI, "2", "/list").text
+    assert checker.run(s, LARI, lambda c, t: sent.append((c, t)), now=1000) == 2
+    assert ("1", "🔺 USD/GEL is 2.7183 (+0.31% today)\nYour alert: above 2.7150\n"
+                 "(one-time alert, now removed)") in sent
+    ka = next(t for c, t in sent if c == "2")
+    assert ka.startswith("🔻 EUR/GEL ახლა 2.9512 (-0.30% დღეს)") and "2.9600-ზე ნაკლები" in ka
+    assert "₾)" not in ka                                                           # no "≈ ₾" for a lari rate
+
+
+def test_lari_rate_move_alert_and_unknown_spelling():
+    s = fresh()
+    assert commands.handle(s, LARI, "1", "/add euro move 0.2").text == "✅ Alert #1: EUR/GEL moves 0.2% in a day (one-time)"
+    r = commands.handle(s, LARI, "1", "/price დოლარ")                              # typo → suggestion button
+    assert r.buttons and r.buttons[0] == [("დოლარი", "cmd:/price დოლარი")]
