@@ -63,7 +63,7 @@ def test_news_first_check_is_silent_then_only_new_headlines():
     feed = [[{"title": "Old A", "link": "a"}, {"title": "Old B", "link": "b"}],
             [{"title": "New C", "link": "c"}, {"title": "Old A", "link": "a"}],
             [{"title": "D", "link": "d"}, {"title": "E", "link": "e"}]]          # all-new batch must still send
-    fetch = lambda kw: feed.pop(0)  # noqa: E731
+    fetch = lambda kw, lang="en": feed.pop(0)  # noqa: E731
     send = lambda chat, text: sent.append(text)  # noqa: E731
     assert news.run(s, send, fetch) == 0
     assert news.run(s, send, fetch) == 1 and sent == ["📰 Nvidia: New C\nc"]
@@ -223,3 +223,22 @@ def test_georgian_commands():
     assert commands.handle(s, p, "1", "/დამატება ბიტკოინი ქვემოთ 40000").text.startswith("✅ Alert #1: BTC-USD below")
     assert commands.handle(s, p, "1", "/რაოდენობა").text == "You have 1 alert(s)."
     assert commands.handle(s, p, "1", "/სია").text.startswith("Your alerts:")
+
+
+def test_bm_ge_and_georgian_news_edition():
+    assert news.query_for("bm.ge") == "site:bm.ge" and news.query_for("BMG") == "site:bm.ge"
+    assert news.query_for("Nvidia") == "Nvidia"
+    s, asked = fresh(), []
+    commands.handle(s, PRICES, "1", "/lang ka")
+    commands.handle(s, PRICES, "1", "/news add bm.ge")
+    news.run(s, lambda c, t: None, lambda kw, lang: asked.append((kw, lang)) or [])
+    assert asked == [("bm.ge", "ka")]
+
+
+def test_chain_provider_falls_through_and_keeps_search():
+    from alertbot.prices import ChainProvider
+    a = FakeProvider({"BTC-USD": Quote(1.0)})
+    b = FakeProvider({"BTC-USD": Quote(99.0), "AAPL": Quote(2.0)})
+    chain = ChainProvider(a, b)
+    assert {k: v.price for k, v in chain.quotes(["BTC-USD", "AAPL", "NOPE"]).items()} == {"BTC-USD": 1.0, "AAPL": 2.0}
+    assert chain.lookup("netflix") == "NFLX"

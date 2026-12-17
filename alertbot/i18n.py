@@ -37,6 +37,7 @@ Add the word repeat at the end to keep the alert after it fires.
 
 News alerts
 /news add Nvidia – new headlines mentioning Nvidia
+/news add bm.ge – every new headline from Business Media Georgia
 /news list · /news remove 2
 
 /lang ka – ქართული""",
@@ -61,6 +62,7 @@ News alerts
 
 სიახლეები
 /news add Nvidia – ახალი სტატიები Nvidia-ზე
+/news add bm.ge – ყველა ახალი სტატია BM.ge-დან
 /news list · /news remove 2
 
 ბრძანებები ქართულადაც: /ფასი ოქრო · /სია · /რაოდენობა
