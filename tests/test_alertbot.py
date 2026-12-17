@@ -482,3 +482,38 @@ def test_lari_rate_move_alert_and_unknown_spelling():
     assert commands.handle(s, LARI, "1", "/add euro move 0.2").text == "✅ Alert #1: EUR/GEL moves 0.2% in a day (one-time)"
     r = commands.handle(s, LARI, "1", "/price დოლარ")                              # typo → suggestion button
     assert r.buttons and r.buttons[0] == [("დოლარი", "cmd:/price დოლარი")]
+
+
+def test_lari_rates_have_no_news_headline():
+    from alertbot import digest
+
+    p = FakeProvider({"USD/GEL": Quote(2.7183, 2.71), "AAPL": Quote(210.0, 200.0)})
+    s, sent, asked = fresh(), [], []
+
+    def headline(sym, lang):
+        asked.append(sym)
+        return {"title": "Some story", "source": "CNN", "link": "https://x/y"}
+
+    s.add_alert("1", "USD/GEL", "above", 2.7, repeat=True)
+    s.add_alert("1", "AAPL", "above", 205, repeat=True)
+    assert checker.run(s, p, lambda c, t, b=None: sent.append(t), now=1000, why=headline) == 2
+    assert "Some story" not in sent[0] and "Some story" in sent[1]
+    assert digest.build(s, p, "1", headline).count("Some story") == 1
+    assert asked == ["AAPL", "AAPL"]
+
+
+def test_repeat_lari_alert_waits_for_a_new_rate():
+    s = fresh()
+    s.add_alert("1", "USD/GEL", "above", 2.7, repeat=True)
+    s.add_alert("1", "EUR/GEL", "move", 0.2, repeat=True)
+    s.add_alert("1", "AAPL", "above", 205, repeat=True)
+
+    def fired(usd, eur, hour):
+        sent = []
+        p = FakeProvider({"USD/GEL": Quote(usd, 2.71), "EUR/GEL": Quote(eur, 2.90), "AAPL": Quote(210.0, 200.0)})
+        checker.run(s, p, lambda c, t: sent.append(t), now=1_000_000 + hour * 3601)
+        return [next(x for x in ("USD/GEL", "EUR/GEL", "AAPL") if x in t) for t in sent]
+
+    assert fired(2.7183, 2.95, 0) == ["USD/GEL", "EUR/GEL", "AAPL"]
+    assert fired(2.7183, 2.95, 1) == ["AAPL"]                                       # same rates: stocks still repeat
+    assert fired(2.7201, 2.95, 2) == ["USD/GEL", "AAPL"]                            # new dollar rate only
