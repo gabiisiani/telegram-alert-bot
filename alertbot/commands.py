@@ -4,7 +4,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from .checker import describe
-from .i18n import LANGS, TEXT, in_gel, money, resolve, suggest, t
+from .i18n import LANGS, LARI_PAIRS, TEXT, in_gel, money, resolve, suggest, t
 
 MENU = [
     ("add", "New alert, e.g. /add AAPL above 200"),
@@ -116,7 +116,7 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
         if not q:
             return Reply(t(lang, "no_symbol", sym=symbol))
         alert_id = store.add_alert(chat_id, symbol, kind, value, repeat, ref_price=q.price)
-        return Reply(t(lang, "added", id=alert_id, sym=symbol, desc=describe(kind, value, lang))
+        return Reply(t(lang, "added", id=alert_id, sym=symbol, desc=describe(kind, value, lang, symbol))
                      + t(lang, "repeats" if repeat else "one_time"))
 
     if cmd == "digest":
@@ -154,7 +154,7 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
         rows = store.alerts(chat_id)
         if not rows:
             return Reply(t(lang, "list_empty"))
-        lines = [t(lang, "list_head")] + [f"#{a['id']} {a['symbol']} {describe(a['kind'], a['value'], lang)}"
+        lines = [t(lang, "list_head")] + [f"#{a['id']} {a['symbol']} {describe(a['kind'], a['value'], lang, a['symbol'])}"
                                           + (" 🔁" if a["repeat"] else "") for a in rows]
         buttons = [[(t(lang, "remove_btn", id=a["id"], sym=a["symbol"]), f"rm:{a['id']}")] for a in rows]
         return Reply("\n".join(lines), buttons)
@@ -178,6 +178,9 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
         if not q:
             return Reply(t(lang, "no_price", sym=sym))
         ch = t(lang, "today", pct=q.change_pct) if q.change_pct is not None else ""
+        if sym in LARI_PAIRS:
+            cur, name = LARI_PAIRS[sym]
+            return Reply(t(lang, "lari_rate", sym=sym, name=name, cur=cur, rate=money(q.price, sym), ch=ch))
         gel = in_gel(sym, q.price, provider) if lang == "ka" else None
         return Reply(f"{sym}: {money(q.price)}{ch}" + (f"\n≈ {money(gel)} ₾" if gel else ""))
 
