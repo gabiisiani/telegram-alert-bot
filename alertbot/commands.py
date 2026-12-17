@@ -33,11 +33,28 @@ def _number(s: str) -> float | None:
         return None
 
 
+# Georgian commands, in Georgian letters and in Latin letters (Telegram only highlights Latin ones)
+COMMAND_ALIASES = {
+    "ფასი": "price", "fasi": "price", "fase": "price",
+    "დამატება": "add", "damateba": "add",
+    "სია": "list", "sia": "list",
+    "რაოდენობა": "count", "raodenoba": "count",
+    "წაშლა": "remove", "washla": "remove", "tsashla": "remove",
+    "სიახლეები": "news", "siakhleebi": "news",
+    "ენა": "lang", "ena": "lang",
+    "დახმარება": "help", "dakhmareba": "help",
+}
+# Georgian words allowed inside /add: /დამატება ბიტკოინი ქვემოთ 40000
+WORD_ALIASES = {"ზემოთ": "above", "ზევით": "above", "ქვემოთ": "below", "მოძრაობა": "move",
+                "ცვლილება": "move", "გამეორება": "repeat"}
+
+
 def parse(text: str) -> tuple[str, list[str]]:
     parts = text.strip().split()
     if not parts or not parts[0].startswith("/"):
         return "", []
-    return parts[0][1:].split("@")[0].lower(), parts[1:]
+    cmd = parts[0][1:].split("@")[0].lower()
+    return COMMAND_ALIASES.get(cmd, cmd), [WORD_ALIASES.get(a, a) for a in parts[1:]]
 
 
 def handle(store, provider, chat_id: str, text: str, default_lang: str = "en") -> Reply | None:

@@ -63,6 +63,9 @@ News alerts
 /news add Nvidia – ახალი სტატიები Nvidia-ზე
 /news list · /news remove 2
 
+ბრძანებები ქართულადაც: /ფასი ოქრო · /სია · /რაოდენობა
+/დამატება ბიტკოინი ქვემოთ 40000
+
 /lang en – English""",
     },
     "add_format": {"en": "Format: /add SYMBOL above|below|move NUMBER [repeat]\nExample: /add AAPL above 200",
