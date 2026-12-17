@@ -104,6 +104,13 @@ News alerts
     "fired": {"en": "{head} {sym} is {price}{ch}\nYour alert: {desc}",
               "ka": "{head} {sym} ახლა {price}{ch}\nშენი შეტყობინება: {desc}"},
     "fired_once": {"en": "\n(one-time alert, now removed)", "ka": "\n(ერთჯერადი შეტყობინება, წაიშალა)"},
+    "fell": {"en": "🔻 {sym} fell from {old} to {new} ({pct:+.2f}%)",
+             "ka": "🔻 {sym} დაეცა {old}-დან {new}-მდე ({pct:+.2f}%)"},
+    "rose": {"en": "🔺 {sym} rose from {old} to {new} ({pct:+.2f}%)",
+             "ka": "🔺 {sym} გაიზარდა {old}-დან {new}-მდე ({pct:+.2f}%)"},
+    "since": {"en": "since {then} · now {now}", "ka": "{then}-დან · ახლა {now}"},
+    "why": {"en": "📰 Why? Latest news:", "ka": "📰 რატომ? ბოლო სიახლე:"},
+    "read": {"en": "Read ↗", "ka": "წაკითხვა ↗"},
     "above": {"en": "above {v}", "ka": "{v}-ზე მეტი"},
     "below": {"en": "below {v}", "ka": "{v}-ზე ნაკლები"},
     "move": {"en": "moves {v}% in a day", "ka": "დღეში {v}%-ით ცვლილება"},
@@ -163,3 +170,17 @@ def in_gel(symbol: str, price: float, provider) -> float | None:
 
 def money(x: float) -> str:
     return f"{x:,.2f}"
+
+
+def clock(ts: float, tz: str = "Asia/Tbilisi", now: float | None = None) -> str:
+    """'16:04' for today, '15 Dec 16:04' for older times, in the bot's time zone."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    try:
+        zone = ZoneInfo(tz)
+    except Exception:
+        zone = None
+    d = datetime.fromtimestamp(ts, zone)
+    today = datetime.fromtimestamp(now, zone).date() if now else datetime.now(zone).date()
+    return d.strftime("%H:%M") if d.date() == today else d.strftime("%d %b %H:%M")
