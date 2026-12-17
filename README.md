@@ -11,6 +11,7 @@ A Telegram bot that alerts you when a stock or crypto price crosses your level, 
 /add BTC-USD below 40000        Your alert: above 200.00
 /add TSLA move 5 repeat
 /list   → tap ❌ to remove
+/count  → how many alerts you have
 /news add Nvidia             📰 Nvidia: <headline> <link>
 ```
 
@@ -28,7 +29,7 @@ A Telegram bot that alerts you when a stock or crypto price crosses your level, 
 - **Multi-user** with per-chat alerts, plus an optional allowlist (`ALLOWED_CHAT_IDS`)
 - **SQLite** storage, survives restarts
 - **Resilient:** retries dropped connections, timeouts, rate limits; keeps running through outages
-- **Pluggable prices:** Yahoo Finance by default; swap in any provider with a `quotes(symbols)` method
+- **Pluggable prices:** add or replace a source with any class that has a `quotes(symbols)` method
 - **Tested** offline (pytest) and runs in CI
 
 ## Run locally
