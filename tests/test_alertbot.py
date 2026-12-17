@@ -262,3 +262,26 @@ def test_news_title_source_split_and_why():
     assert news.split_source("Anthropic buys chips - Reuters", "Reuters") == ("Anthropic buys chips", "Reuters")
     got = news.why("AAPL", fetch_fn=lambda q, lang, n: [{"title": f"{q} falls - CNN", "link": "l", "source": "CNN"}])
     assert got == {"title": "apple stock falls", "source": "CNN", "link": "l"}
+
+
+def test_did_you_mean_for_typos():
+    p = FakeProvider({"BTC-USD": Quote(43800.0), "NVDA": Quote(123.0)})
+    s = fresh()
+    r = commands.handle(s, p, "1", "/price btcoin")
+    assert r.text.startswith("🤔 I don't know “btcoin”") and r.buttons[0] == [("bitcoin", "cmd:/price bitcoin")]
+    assert commands.handle(s, p, "1", "/price bt coin").buttons[0][0][0] == "bitcoin"
+    r = commands.handle(s, p, "1", "/add nvidiaa below 120 repeat")
+    assert r.buttons[0] == [("nvidia", "cmd:/add nvidia below 120 repeat")]
+    assert commands.handle(s, p, "1", "/price NVDA").text == "NVDA: 123.00"          # real codes never ask
+
+    class TG:
+        out = []
+
+        def answer_callback(self, *a): pass
+
+        def send(self, chat_id, text, buttons=None): self.out.append(text)
+
+    tg = TG()
+    bot.process_update({"callback_query": {"id": "x", "data": "cmd:/price bitcoin",
+                                           "message": {"chat": {"id": 1}}}}, s, p, tg, set())
+    assert tg.out == ["BTC-USD: 43,800.00"]

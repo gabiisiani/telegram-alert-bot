@@ -1,6 +1,6 @@
 """Turns a user's message into a reply. Pure functions: easy to test and to extend for a client."""
 from .checker import describe
-from .i18n import LANGS, TEXT, in_gel, money, resolve, t
+from .i18n import LANGS, TEXT, in_gel, money, resolve, suggest, t
 
 MENU = [
     ("add", "New alert, e.g. /add AAPL above 200"),
@@ -57,6 +57,22 @@ def parse(text: str) -> tuple[str, list[str]]:
     return COMMAND_ALIASES.get(cmd, cmd), [WORD_ALIASES.get(a, a) for a in parts[1:]]
 
 
+def _did_you_mean(lang: str, typed: str, make_command) -> Reply | None:
+    """If `typed` looks like a typo of a known name, offer buttons that re-run the command with the fix."""
+    names = suggest(typed)
+    if not names:
+        return None
+    buttons = [[(n, "cmd:" + make_command(n))] for n in names if len(("cmd:" + make_command(n)).encode()) <= 64]
+    return Reply(t(lang, "did_you_mean", q=typed), buttons) if buttons else None
+
+
+def _known(provider, typed: str) -> bool:
+    """True if the text is a name we know or a code with a price (so it's not a typo)."""
+    from .i18n import ALIASES
+    key = " ".join(typed.split()).lower()
+    return key in ALIASES or bool(provider.quotes([typed.strip().upper()]))
+
+
 def handle(store, provider, chat_id: str, text: str, default_lang: str = "en") -> Reply | None:
     cmd, args = parse(text)
     if not cmd:
@@ -79,6 +95,11 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en") -
             args = args[:-1]
         if len(args) != 3 or args[1].lower() not in KINDS or _number(args[2]) is None:
             return Reply(t(lang, "add_format"))
+        if not _known(provider, args[0]):
+            rest = " ".join(args[1:]) + (" repeat" if repeat else "")
+            dym = _did_you_mean(lang, args[0], lambda n: f"/add {n} {rest}")
+            if dym:
+                return dym
         symbol, kind, value = resolve(args[0], provider), args[1].lower(), _number(args[2])
         if value <= 0:
             return Reply(t(lang, "positive"))
@@ -110,7 +131,12 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en") -
     if cmd == "price":
         if not args:
             return Reply(t(lang, "price_format"))
-        sym = resolve(" ".join(args), provider)
+        typed = " ".join(args)
+        if not _known(provider, typed):
+            dym = _did_you_mean(lang, typed, lambda n: f"/price {n}")
+            if dym:
+                return dym
+        sym = resolve(typed, provider)
         q = provider.quotes([sym]).get(sym)
         if not q:
             return Reply(t(lang, "no_price", sym=sym))

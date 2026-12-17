@@ -19,7 +19,14 @@ def process_update(u: dict, store, provider, tg, allowed: set[str]) -> None:
         chat_id = str(cq["message"]["chat"]["id"])
         if allowed and chat_id not in allowed:
             return
-        result = commands.handle_button(store, chat_id, cq.get("data", ""))
+        data = cq.get("data", "")
+        if data.startswith("cmd:"):                          # "Did you mean…" button: run the corrected command
+            tg.answer_callback(cq["id"])
+            reply = commands.handle(store, provider, chat_id, data[4:])
+            if reply:
+                tg.send(chat_id, reply.text, reply.buttons)
+            return
+        result = commands.handle_button(store, chat_id, data)
         tg.answer_callback(cq["id"], result)
         tg.send(chat_id, result)
         return
