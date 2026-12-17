@@ -6,7 +6,7 @@ LANGS = ("en", "ka")
 # Georgian companies trade in London, where prices are in pence (GBp).
 ALIASES = {
     "bgeo": "BGEO.L", "tbcg": "TBCG.L", "tbc": "TBCG.L",
-    "apple": "AAPL", "nvidia": "NVDA", "tesla": "TSLA", "microsoft": "MSFT", "amazon": "AMZN",
+    "apple": "AAPL", "appl": "AAPL", "nvidia": "NVDA", "tesla": "TSLA", "microsoft": "MSFT", "amazon": "AMZN",
     "google": "GOOGL", "meta": "META", "anthropic": "ANT", "lockheed": "LMT",
     "btc": "BTC-USD", "bitcoin": "BTC-USD", "ბიტკოინი": "BTC-USD",
     "eth": "ETH-USD", "ethereum": "ETH-USD", "ეთერიუმი": "ETH-USD",
