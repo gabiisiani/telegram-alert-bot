@@ -116,21 +116,29 @@ class AlpacaProvider:
 
 
 class NBGProvider:
-    """Official lari rates from the National Bank of Georgia, answering GEL=X (USD→GEL) and GBPUSD=X."""
+    """Official lari rates from the National Bank of Georgia. Answers USD/GEL and EUR/GEL (with the change
+    since the previous official rate, so move alerts work), plus GEL=X (USD→GEL) and GBPUSD=X for conversions."""
 
     URL = "https://nbg.gov.ge/gw/api/ct/monetarypolicy/currencies/en/json/"
+    PAIRS = {"USD/GEL": "USD", "EUR/GEL": "EUR"}
 
     def quotes(self, symbols: list[str]) -> dict[str, Quote]:
-        wanted = [s for s in symbols if s in ("GEL=X", "GBPUSD=X")]
+        wanted = [s for s in symbols if s in ("GEL=X", "GBPUSD=X") or s in self.PAIRS]
         if not wanted:
             return {}
         try:
             data = _get(self.URL)                           # all currencies: the API returns [] if asked for two
-            rates = {c["code"]: float(c["rate"]) / float(c.get("quantity") or 1) for c in data[0]["currencies"]}
+            cur = data[0]["currencies"]
+            rates = {c["code"]: float(c["rate"]) / float(c.get("quantity") or 1) for c in cur}
+            prev = {c["code"]: (float(c["rate"]) - float(c["diff"])) / float(c.get("quantity") or 1)
+                    for c in cur if c.get("diff") is not None}   # diff = this rate minus the previous one
         except Exception as e:
             print(f"[warn] nbg: {e}")
             return {}
         out = {}
+        for sym, code in self.PAIRS.items():
+            if sym in wanted and code in rates:
+                out[sym] = Quote(rates[code], prev.get(code) or None)
         if "GEL=X" in wanted and "USD" in rates:
             out["GEL=X"] = Quote(rates["USD"])
         if "GBPUSD=X" in wanted and {"USD", "GBP"} <= rates.keys():

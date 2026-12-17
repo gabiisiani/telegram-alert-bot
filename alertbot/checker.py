@@ -2,7 +2,7 @@
 repeat alerts fire at most once per cooldown."""
 import time
 
-from .i18n import clock, in_gel, money, t
+from .i18n import LARI_PAIRS, clock, in_gel, money, t
 
 
 def triggered(kind: str, value: float, quote) -> bool:
@@ -15,8 +15,8 @@ def triggered(kind: str, value: float, quote) -> bool:
     return False
 
 
-def describe(kind: str, value: float, lang: str = "en") -> str:
-    return t(lang, kind, v=f"{value:g}" if kind == "move" else money(value))
+def describe(kind: str, value: float, lang: str = "en", symbol: str = "") -> str:
+    return t(lang, kind, v=f"{value:g}" if kind == "move" else money(value, symbol))
 
 
 def message(alert, quote, lang: str = "en", gel: float | None = None, now: float | None = None,
@@ -29,16 +29,16 @@ def message(alert, quote, lang: str = "en", gel: float | None = None, now: float
     lari = f" (≈ {money(gel)} ₾)" if gel else ""
     if ref and kind != "move" and abs(quote.price / ref - 1) >= 0.0001:   # an actual move since it was set
         pct = (quote.price / ref - 1) * 100
-        head = t(lang, "fell" if quote.price < ref else "rose", sym=sym, old=money(ref),
-                 new=money(quote.price), pct=pct) + (f"\n≈ {money(gel)} ₾" if gel else "")
+        head = t(lang, "fell" if quote.price < ref else "rose", sym=sym, old=money(ref, sym),
+                 new=money(quote.price, sym), pct=pct) + (f"\n≈ {money(gel)} ₾" if gel else "")
         start = alert["last_fired"] if alert["last_fired"] else alert["created"]
         when = "\n" + t(lang, "since", then=clock(start, tz, now), now=clock(now or time.time(), tz, now)) if start else ""
-        return f"{head}{when}\n" + t(lang, "fired", head="", sym="", price="", ch="", desc=describe(kind, value, lang)
+        return f"{head}{when}\n" + t(lang, "fired", head="", sym="", price="", ch="", desc=describe(kind, value, lang, sym)
                                        ).split("\n", 1)[1]
     ch = t(lang, "today", pct=quote.change_pct) if quote.change_pct is not None else ""
     head = {"above": "🔺", "below": "🔻", "move": "⚡"}[kind]
-    return t(lang, "fired", head=head, sym=sym, price=money(quote.price) + lari, ch=ch,
-             desc=describe(kind, value, lang))
+    return t(lang, "fired", head=head, sym=sym, price=money(quote.price, sym) + lari, ch=ch,
+             desc=describe(kind, value, lang, sym))
 
 
 def run(store, provider, send, cooldown_minutes: int = 60, now: float | None = None,
@@ -59,11 +59,13 @@ def run(store, provider, send, cooldown_minutes: int = 60, now: float | None = N
             continue
         if a["repeat"] and a["last_fired"] and now - a["last_fired"] < cooldown_minutes * 60:
             continue
+        if a["repeat"] and a["last_fired"] and a["symbol"] in LARI_PAIRS and a["ref_price"] == q.price:
+            continue                                        # official rate unchanged since the last message
         lang = store.lang(a["chat_id"]) or "en"
         gel = in_gel(a["symbol"], q.price, fx) if lang == "ka" else None
         text = message(a, q, lang, gel, now, tz) + ("" if a["repeat"] else t(lang, "fired_once"))
         story = None
-        if why:
+        if why and a["symbol"] not in LARI_PAIRS:          # "dollar stock" finds unrelated news
             try:
                 story = why(a["symbol"], lang)
             except Exception as e:
