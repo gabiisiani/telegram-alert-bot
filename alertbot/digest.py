@@ -2,7 +2,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from .i18n import in_gel, money, t
+from .i18n import LARI_PAIRS, in_gel, money, t
 
 
 def build(store, provider, chat_id: str, headline=None) -> str | None:
@@ -21,7 +21,7 @@ def build(store, provider, chat_id: str, headline=None) -> str | None:
         ch = f" {arrow} {q.change_pct:+.2f}%" if q.change_pct is not None else ""
         gel = in_gel(s, q.price, provider) if lang == "ka" else None
         lines.append(f"\n{s}: {money(q.price, s)}{ch}" + (f" (≈ {money(gel)} ₾)" if gel else ""))
-        if headline:
+        if headline and s not in LARI_PAIRS:                # no useful headlines for lari rates
             try:
                 h = headline(s, lang)
             except Exception:

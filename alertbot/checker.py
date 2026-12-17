@@ -2,7 +2,7 @@
 repeat alerts fire at most once per cooldown."""
 import time
 
-from .i18n import clock, in_gel, money, t
+from .i18n import LARI_PAIRS, clock, in_gel, money, t
 
 
 def triggered(kind: str, value: float, quote) -> bool:
@@ -59,11 +59,13 @@ def run(store, provider, send, cooldown_minutes: int = 60, now: float | None = N
             continue
         if a["repeat"] and a["last_fired"] and now - a["last_fired"] < cooldown_minutes * 60:
             continue
+        if a["repeat"] and a["last_fired"] and a["symbol"] in LARI_PAIRS and a["ref_price"] == q.price:
+            continue                                        # official rate unchanged since the last message
         lang = store.lang(a["chat_id"]) or "en"
         gel = in_gel(a["symbol"], q.price, fx) if lang == "ka" else None
         text = message(a, q, lang, gel, now, tz) + ("" if a["repeat"] else t(lang, "fired_once"))
         story = None
-        if why:
+        if why and a["symbol"] not in LARI_PAIRS:          # "dollar stock" finds unrelated news
             try:
                 story = why(a["symbol"], lang)
             except Exception as e:
