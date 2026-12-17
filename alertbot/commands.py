@@ -62,7 +62,7 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en") -
             args = args[:-1]
         if len(args) != 3 or args[1].lower() not in KINDS or _number(args[2]) is None:
             return Reply(t(lang, "add_format"))
-        symbol, kind, value = resolve(args[0]), args[1].lower(), _number(args[2])
+        symbol, kind, value = resolve(args[0], provider), args[1].lower(), _number(args[2])
         if value <= 0:
             return Reply(t(lang, "positive"))
         if not provider.quotes([symbol]):
@@ -92,7 +92,7 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en") -
     if cmd == "price":
         if not args:
             return Reply(t(lang, "price_format"))
-        sym = resolve(args[0])
+        sym = resolve(" ".join(args), provider)
         q = provider.quotes([sym]).get(sym)
         if not q:
             return Reply(t(lang, "no_price", sym=sym))
