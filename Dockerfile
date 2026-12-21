@@ -4,5 +4,4 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY alertbot ./alertbot
 COPY run.py .
-VOLUME ["/app/data"]
 CMD ["python", "run.py"]
