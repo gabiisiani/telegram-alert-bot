@@ -25,6 +25,8 @@ A Telegram bot that alerts you when a stock or crypto price crosses your level, 
 - **Price sources:** Coinbase for crypto, Alpaca for US stocks (free keys), the National Bank of Georgia for lari; Yahoo only fills gaps and can be switched off with `USE_YAHOO=0`
 - **Georgian news:** `/news add bm.ge` follows Business Media Georgia; Georgian users get Google News Georgia
 - **Time machine:** `/whatif bitcoin 2022 500` shows what 500 ₾ a month since January 2022 would be worth today, the toughest moment along the way and the biggest drop (`once` for a single buy). History only, no advice
+- **📤 Share button** on time-machine results and alerts: one tap sends it to a friend or group with the bot's link
+- **`/feedback`** goes straight to the owner's Telegram (`OWNER_CHAT_IDS`)
 - **Morning digest:** `/digest on` sends one summary a day (09:00 by default, `/digest 08:30` to change) with each watched symbol, its move and the top headline
 - **News alerts** by keyword (Google News RSS), each headline sent once, no flood of old news when you add a keyword
 - **Button menu:** rates, new alerts, your list, the morning digest, news and language all work by tapping, in English and Georgian; typed commands still work

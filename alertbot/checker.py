@@ -2,7 +2,7 @@
 repeat alerts fire at most once per cooldown."""
 import time
 
-from .i18n import LARI_PAIRS, clock, in_gel, money, t
+from .i18n import LARI_PAIRS, clock, in_gel, money, share_button, t
 
 
 def triggered(kind: str, value: float, quote) -> bool:
@@ -70,10 +70,13 @@ def run(store, provider, send, cooldown_minutes: int = 60, now: float | None = N
                 story = why(a["symbol"], lang)
             except Exception as e:
                 print(f"[warn] no headline for {a['symbol']}: {e}")
+        share = share_button(text.split("\nშენი პირობა")[0].split("\nYour alert")[0], lang)
         if story:
             src = f" ({story['source']})" if story.get("source") else ""
             ok = send(a["chat_id"], f"{text}\n\n{t(lang, 'why')}\n{story['title']}{src}",
-                      [[(t(lang, "read"), story["link"])]])
+                      [[(t(lang, "read"), story["link"])] + (share or [])])
+        elif share:
+            ok = send(a["chat_id"], text, [share])
         else:
             ok = send(a["chat_id"], text)
         if ok is False:

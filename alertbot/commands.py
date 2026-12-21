@@ -16,6 +16,7 @@ MENU = [
     ("news", "Keyword news alerts: /news add Tesla"),
     ("digest", "Morning summary: /digest on"),
     ("whatif", "Time machine: /whatif bitcoin 2022 500"),
+    ("feedback", "Tell the developer what to add"),
     ("lang", "Language: /lang ka · /lang en"),
     ("help", "How to use this bot"),
 ]
@@ -30,6 +31,7 @@ MENU_KA = [
     ("news", "სიახლეები თემის მიხედვით"),
     ("digest", "დილის მიმოხილვა"),
     ("whatif", "დროის მანქანა: წარსულის სიმულაცია"),
+    ("feedback", "მომწერე, რა დავამატო"),
     ("lang", "ენა / Language"),
     ("help", "დახმარება"),
 ]
@@ -76,6 +78,7 @@ COMMAND_ALIASES = {
     "ენა": "lang", "ena": "lang",
     "მიმოხილვა": "digest", "mimokhilva": "digest",
     "დროისმანქანა": "whatif",
+    "აზრი": "feedback", "uku": "feedback",
     "დახმარება": "help", "dakhmareba": "help",
     "მენიუ": "menu", "meniu": "menu",
 }
@@ -222,7 +225,10 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
             shown = typed if not typed.isascii() else typed.title()
         else:
             shown = sym
-        return Reply(whatif.run(provider, typed, sym, start, amount, monthly, lang, shown))
+        from .i18n import share_button
+        text = whatif.run(provider, typed, sym, start, amount, monthly, lang, shown)
+        btn = share_button(text, lang) if text.startswith("🕰") and "\n\n" in text else None
+        return Reply(text, [btn] if btn else None)
 
     if cmd == "price":
         typed = " ".join(args)

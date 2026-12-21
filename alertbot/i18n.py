@@ -37,6 +37,7 @@ Add the word repeat at the end to keep the alert after it fires.
 
 /list – your alerts, with a button to remove each
 /count – how many alerts you have
+/feedback – tell the developer what to add
 /whatif bitcoin 2022 500 – time machine: what if you had invested back then
 /digest on – a morning summary every day at 09:00
 /remove 3 – remove alert number 3
@@ -60,6 +61,7 @@ News alerts
 
 /list – შენი შეტყობინებების სია, წაშლის ღილაკებით
 /count – რამდენი შეტყობინება გაქვს
+/feedback – მომწერე, რა დავამატო
 /whatif bitcoin 2022 500 – დროის მანქანა: რა მოხდებოდა, წარსულში რომ ჩაგედო
 /digest on – დილის მიმოხილვა ყოველდღე 09:00-ზე
 /remove 3 – შეტყობინება #3-ის წაშლა
@@ -162,9 +164,16 @@ News alerts
                       "ka": "{sym}-ის ფასების ისტორია ვერ ვიპოვე. სცადე აქცია, კრიპტოვალუტა ან ოქრო, მაგალითად: /whatif bitcoin 2022 500"},
     "choose_lang": {"en": "🌐 აირჩიე ენა · Choose your language", "ka": "🌐 აირჩიე ენა · Choose your language"},
     "welcome": {"en": "👋 Hi! I'll message you when the dollar, euro, bitcoin or a stock reaches your price.\n\n"
-                      "Tap a button below to start 👇\n\nქართულად: /lang ka",
+                      "Tap a button below to start 👇\n\n"
+                      "ℹ️ Prices and news only — not investment advice.\nქართულად: /lang ka",
                 "ka": "👋 გამარჯობა! მოგწერ, როგორც კი დოლარი, ევრო, ბიტკოინი ან რომელიმე აქცია შენთვის სასურველ ფასს მიაღწევს.\n\n"
-                      "დასაწყებად აირჩიე ღილაკი ქვემოთ 👇"},
+                      "დასაწყებად აირჩიე ღილაკი ქვემოთ 👇\n\n"
+                      "ℹ️ ბოტი გაწვდის ინფორმაციას ფასებსა და სიახლეებზე. ეს არ არის საინვესტიციო რჩევა."},
+    "share": {"en": "📤 Share", "ka": "📤 გაზიარება"},
+    "feedback_thanks": {"en": "🙏 Thanks! Your message went straight to the developer.",
+                        "ka": "🙏 მადლობა! შენი შეტყობინება პირდაპირ დეველოპერს გადაეცა."},
+    "feedback_format": {"en": "💬 Tell me what to improve or add, e.g.\n/feedback I'd like alerts for Tesla in lari",
+                        "ka": "💬 მომწერე, რა გავაუმჯობესო ან დავამატო, მაგალითად:\n/feedback მინდა Tesla-ს შეტყობინებები ლარში"},
     "group_welcome": {
         "en": "👋 Hi everyone! I'm a price and news alert bot.\n\n"
               "Admins can set me up for this group:\n"
@@ -172,14 +181,15 @@ News alerts
               "/add bitcoin below 40000 – alert the group when it happens\n"
               "/add დოლარი above 2.80 – lari rate alerts\n"
               "/news add bm.ge – Georgian business news\n\n"
-              "Everyone can use /price bitcoin and /list.\nქართულად: /lang ka",
+              "Everyone can use /price bitcoin and /list.\n\nℹ️ Prices and news only — not investment advice.\nქართულად: /lang ka",
         "ka": "👋 გამარჯობა ყველას! მე ვარ ფასებისა და სიახლეების ბოტი.\n\n"
               "ადმინებს შეუძლიათ ჩემი მორგება ამ ჯგუფისთვის:\n"
               "/digest on – დილის მიმოხილვა აქ ყოველდღე 09:00-ზე\n"
               "/add bitcoin below 40000 – ჯგუფს შევატყობინებ, როგორც კი ეს მოხდება\n"
               "/add დოლარი above 2.80 – ლარის კურსის შეტყობინებები\n"
               "/news add bm.ge – ქართული ბიზნეს-სიახლეები\n\n"
-              "/price bitcoin და /list ყველასთვის ხელმისაწვდომია.\nEnglish: /lang en"},
+              "/price bitcoin და /list ყველასთვის ხელმისაწვდომია.\n\n"
+              "ℹ️ ბოტი გაწვდის ინფორმაციას ფასებსა და სიახლეებზე. ეს არ არის საინვესტიციო რჩევა.\nEnglish: /lang en"},
     "admins_only": {"en": "🔒 In groups, only admins can change alerts and settings. Everyone can use /price and /list.",
                     "ka": "🔒 ჯგუფში პარამეტრების შეცვლა მხოლოდ ადმინებს შეუძლიათ. /price და /list ყველასთვის ხელმისაწვდომია."},
     "your_id": {"en": "Your chat ID: {id}", "ka": "შენი ჩატის ID: {id}"},
@@ -314,3 +324,23 @@ def clock(ts: float, tz: str = "Asia/Tbilisi", now: float | None = None) -> str:
     d = datetime.fromtimestamp(ts, zone)
     today = datetime.fromtimestamp(now, zone).date() if now else datetime.now(zone).date()
     return d.strftime("%H:%M") if d.date() == today else d.strftime("%d %b %H:%M")
+
+
+# ---------- sharing ----------
+BOT = {"username": ""}                                     # filled at start-up from Telegram (getMe)
+
+
+def share_button(text: str, lang: str) -> list[tuple[str, str]] | None:
+    """A 📤 Share button that opens Telegram's share sheet with `text` and the bot's link.
+    None until the bot's username is known. Text is trimmed so the link stays a safe length."""
+    from urllib.parse import quote
+    if not BOT["username"]:
+        return None
+    link = f"https://t.me/{BOT['username']}"
+    body = text.strip()
+    while True:
+        url = f"https://t.me/share/url?url={quote(link)}&text={quote(body)}"
+        if len(url) <= 1800 or len(body) < 40:
+            break
+        body = body[: int(len(body) * 0.85)].rstrip() + "…"
+    return [(t(lang, "share"), url)]

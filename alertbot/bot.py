@@ -16,7 +16,7 @@ log = logging.getLogger("alertbot")
 
 GROUP_KINDS = ("group", "supergroup")
 # In groups anyone may read; changing alerts or settings is for admins
-READ_ONLY = {"price", "list", "count", "help", "start", "menu", "id", "stats", "whatif"}
+READ_ONLY = {"price", "list", "count", "help", "start", "menu", "id", "stats", "whatif", "feedback"}
 
 
 def _is_admin(tg, chat: dict, user: dict) -> bool:
@@ -91,6 +91,21 @@ def process_update(u: dict, store, provider, tg, allowed: set[str], tz: str = "A
     if cmd == "id":
         tg.send(chat_id, t(lang, "your_id", id=chat_id))
         return
+    if cmd == "feedback":
+        note = text.split(None, 1)[1].strip() if len(text.split(None, 1)) > 1 else ""
+        if not note:
+            tg.send(chat_id, t(lang, "feedback_format"))
+            return
+        who = (msg.get("from") or {})
+        label = chat.get("title") or (("@" + who["username"]) if who.get("username") else who.get("first_name", ""))
+        for o in owners:
+            try:
+                tg.send(o, f"💬 Feedback from {label} ({chat_id}):\n{note[:3500]}")
+            except Exception as e:
+                log.warning("feedback to %s failed: %s", o, e)
+        log.info("feedback from %s: %s", chat_id, note[:200])
+        tg.send(chat_id, t(lang, "feedback_thanks"))
+        return
     if cmd == "stats":
         if chat_id in owners:
             tg.send(chat_id, stats_text(store))
@@ -143,6 +158,11 @@ def deliver(tg, chat_id, text, buttons=None) -> bool:
 
 def run(cfg: Config, provider=None) -> None:
     store, provider, tg = Store(cfg.db_path), provider or default_provider(cfg.alpaca_key, cfg.alpaca_secret, cfg.use_yahoo), Telegram(cfg.token)
+    try:                                                    # for 📤 Share links: t.me/<username>
+        from .i18n import BOT
+        BOT["username"] = (tg.call("getMe") or {}).get("username", "")
+    except requests.RequestException as e:
+        log.warning("couldn't read the bot's username, sharing off: %s", e)
     tg.set_commands(commands.MENU)
     try:
         tg.set_commands(commands.MENU_KA, lang="ka")

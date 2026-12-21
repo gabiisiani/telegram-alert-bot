@@ -786,3 +786,32 @@ def test_whatif_command_end_to_end():
     assert r.text.startswith("🕰 2022 წლის იანვრიდან ყოველთვე 500 ₾ რომ ჩაგედო ბიტკოინში:")
     assert "ჩადებული თანხა: 1,000 ₾" in r.text
     assert commands.handle(s, p, "1", "/whatif btcoin 2022 500").buttons[0] == [("bitcoin", "cmd:/whatif bitcoin 2022 500")]
+
+
+def test_share_feedback_and_disclaimer():
+    from urllib.parse import unquote
+    from alertbot import i18n
+    s, tg = fresh(), GroupTG()
+    assert "not investment advice" in i18n.t("en", "welcome") and "საინვესტიციო რჩევა" in i18n.t("ka", "welcome")
+    assert i18n.share_button("hi", "en") is None                                # no username yet: no button
+    i18n.BOT["username"] = "PulseGE_bot"
+    try:
+        (label, url), = i18n.share_button("🕰 " + "ბიტკოინი " * 400, "ka")
+        assert label == "📤 გაზიარება" and url.startswith("https://t.me/share/url?url=https%3A//t.me/PulseGE_bot")
+        assert len(url) <= 1800 and unquote(url).endswith("…")                   # long text trimmed
+        months = _months(2022, 2)
+        p = FakeProvider({"BTC-USD": Quote(50000.0), "GEL=X": Quote(2.5)},
+                         {"BTC-USD": [{"month": m, "close": 40000, "low": 39000} for m in months],
+                          "GEL=X": [{"month": m, "close": 2.5, "low": 2.5} for m in months]})
+        r = commands.handle(s, p, "1", "/whatif bitcoin 2022 500")
+        assert r.buttons and r.buttons[0][0][0] == "📤 Share"
+        sent = []
+        commands.handle(s, p, "2", "/add bitcoin above 45000")
+        checker.run(s, p, lambda c, txt, b=None: sent.append((txt, b)))
+        assert sent and sent[0][1][0][0][0] == "📤 Share"                         # fired alerts get it too
+    finally:
+        i18n.BOT["username"] = ""
+    bot.process_update({"message": {"chat": {"id": 5, "type": "private"}, "from": {"username": "dato"},
+                                    "text": "/feedback add Tesla in lari"}}, s, PRICES, tg, set(), owners={"8"})
+    assert tg.out[-2] == ("8", "💬 Feedback from @dato (5):\nadd Tesla in lari")
+    assert tg.out[-1][0] == "5" and tg.out[-1][1].startswith("🙏")
