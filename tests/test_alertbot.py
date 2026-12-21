@@ -173,8 +173,8 @@ def test_georgian_mode_and_lari():
     assert commands.handle(s, p, "2", "/count").text == "You have 0 alert(s)."          # others stay English
     assert commands.handle(s, p, "2", "/price aapl").text == "AAPL: 210.00 (+5.00% today)"
     checker.run(s, p, lambda c, t: sent.append((c, t)))
-    assert sent == [("1", "🔺 BGEO.L ახლა 5,000.00 (≈ 168.75 ₾) (+2.04% დღეს)\n"
-                          "შენი შეტყობინება: 4,000.00-ზე მეტი\n(ერთჯერადი შეტყობინება, წაიშალა)")]
+    assert sent == [("1", "🔺 BGEO.L: ახლა 5,000.00 (≈ 168.75 ₾) (+2.04% დღეს)\n"
+                          "შენი პირობა: 4,000.00-ზე მეტი\n(ერთჯერადი შეტყობინება იყო და წაიშალა)")]
 
 
 def test_georgian_telegram_app_defaults_to_georgian():
@@ -473,7 +473,7 @@ def test_lari_rate_alerts_add_list_and_fire():
     assert ("1", "🔺 USD/GEL is 2.7183 (+0.31% today)\nYour alert: above 2.7150\n"
                  "(one-time alert, now removed)") in sent
     ka = next(t for c, t in sent if c == "2")
-    assert ka.startswith("🔻 EUR/GEL ახლა 2.9512 (-0.30% დღეს)") and "2.9600-ზე ნაკლები" in ka
+    assert ka.startswith("🔻 EUR/GEL: ახლა 2.9512 (-0.30% დღეს)") and "2.9600-ზე ნაკლები" in ka
     assert "₾)" not in ka                                                           # no "≈ ₾" for a lari rate
 
 
@@ -557,9 +557,9 @@ def test_menu_new_alert_in_georgian_by_tapping():
     assert c.say("🔔 ახალი შეტყობინება") == "რას ვადევნო თვალი?"
     assert "2.5857 ₾" in c.press("დოლარი")
     assert "მაგ. 2.64" in c.press("ზემოთ")
-    assert c.say("ორი") == "დაწერე მხოლოდ რიცხვი, მაგ. 2.80"                         # still waiting for a number
+    assert c.say("ორი") == "დაწერე მხოლოდ რიცხვი, მაგალითად: 2.80"                         # still waiting for a number
     assert c.say("2,80") == "✅ შეტყობინება #1: USD/GEL 2.8000-ზე მეტი (ერთჯერადი)"
-    assert c.press("გამეორება") == "🔁 შეტყობინება #1 გამეორდება."
+    assert c.press("გამეორება") == "🔁 შეტყობინება #1 ახლა განმეორებადია."
     assert [(a["symbol"], a["kind"], a["value"], a["repeat"]) for a in c.s.alerts("5")] == [("USD/GEL", "above", 2.8, 1)]
     n = len(c.sent)
     c.say("3")                                                                       # finished: numbers do nothing
@@ -684,7 +684,7 @@ def test_group_mode_admins_change_everyone_reads():
                                            "new_chat_member": {"status": "member"}}}, s, p, tg, set())
     assert tg.out[-1][1].startswith("👋 გამარჯობა ყველას")                     # welcome, in the adder's language
     bot.process_update(_group_msg("/add bitcoin below 40000", 2), s, p, tg, set())
-    assert "ადმინები" in tg.out[-1][1] and s.alerts("-100") == []               # member: refused
+    assert "ადმინებს" in tg.out[-1][1] and s.alerts("-100") == []               # member: refused
     bot.process_update(_group_msg("/add bitcoin below 40000", 1), s, p, tg, set())
     assert len(s.alerts("-100")) == 1                                          # admin: allowed
     bot.process_update(_group_msg("/price bitcoin", 2), s, p, tg, set())
