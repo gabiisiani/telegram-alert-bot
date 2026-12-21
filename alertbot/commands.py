@@ -15,6 +15,7 @@ MENU = [
     ("price", "Current price, e.g. /price BTC-USD"),
     ("news", "Keyword news alerts: /news add Tesla"),
     ("digest", "Morning summary: /digest on"),
+    ("whatif", "Time machine: /whatif bitcoin 2022 500"),
     ("lang", "Language: /lang ka · /lang en"),
     ("help", "How to use this bot"),
 ]
@@ -28,6 +29,7 @@ MENU_KA = [
     ("price", "მიმდინარე ფასი ან კურსი"),
     ("news", "სიახლეები თემის მიხედვით"),
     ("digest", "დილის მიმოხილვა"),
+    ("whatif", "დროის მანქანა: წარსულის სიმულაცია"),
     ("lang", "ენა / Language"),
     ("help", "დახმარება"),
 ]
@@ -73,6 +75,7 @@ COMMAND_ALIASES = {
     "სიახლეები": "news", "siakhleebi": "news",
     "ენა": "lang", "ena": "lang",
     "მიმოხილვა": "digest", "mimokhilva": "digest",
+    "დროისმანქანა": "whatif",
     "დახმარება": "help", "dakhmareba": "help",
     "მენიუ": "menu", "meniu": "menu",
 }
@@ -200,6 +203,26 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
             return Reply(t(lang, "remove_format"))
         n = int(args[0].lstrip("#"))
         return Reply(t(lang, "removed" if store.remove_alert(chat_id, n) else "not_found", n=n))
+
+    if cmd == "whatif":
+        from . import whatif
+        from .i18n import ALIASES
+        parsed = whatif.parse(args)
+        if not parsed:
+            return Reply(t(lang, "whatif_format"))
+        typed, start, amount, monthly = parsed
+        if not _known(provider, typed):
+            dym = _did_you_mean(lang, typed, lambda n: f"/whatif {n} {' '.join(args[-2:] if monthly else args[-3:])}")
+            if dym:
+                return dym
+        sym = resolve(typed, provider)
+        if sym in menu.QUICK:
+            shown = menu.QUICK[sym][1][lang]
+        elif typed.lower() in ALIASES:
+            shown = typed if not typed.isascii() else typed.title()
+        else:
+            shown = sym
+        return Reply(whatif.run(provider, typed, sym, start, amount, monthly, lang, shown))
 
     if cmd == "price":
         typed = " ".join(args)

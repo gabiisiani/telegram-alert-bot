@@ -37,6 +37,7 @@ Add the word repeat at the end to keep the alert after it fires.
 
 /list – your alerts, with a button to remove each
 /count – how many alerts you have
+/whatif bitcoin 2022 500 – time machine: what if you had invested back then
 /digest on – a morning summary every day at 09:00
 /remove 3 – remove alert number 3
 /price NVDA – current price
@@ -59,6 +60,7 @@ News alerts
 
 /list – შენი შეტყობინებების სია, წაშლის ღილაკებით
 /count – რამდენი შეტყობინება გაქვს
+/whatif bitcoin 2022 500 – დროის მანქანა: რა მოხდებოდა, წარსულში რომ ჩაგედო
 /digest on – დილის მიმოხილვა ყოველდღე 09:00-ზე
 /remove 3 – შეტყობინება #3-ის წაშლა
 /price NVDA – მიმდინარე ფასი, ლარშიც
@@ -136,6 +138,28 @@ News alerts
                   "ka": "💵 {name}: 1 {cur} = {rate} ₾{ch}\nსაქართველოს ეროვნული ბანკის ოფიციალური კურსი"},
     "did_you_mean": {"en": "🤔 I don't know “{q}”. Did you mean:", "ka": "🤔 „{q}“ ვერ ვიპოვე. იქნებ გულისხმობდი:"},
     # ---------- buttons ----------
+    "whatif_monthly": {"en": "🕰 If you'd put {amt} ₾ into {name} every month since {start}:",
+                       "ka": "🕰 {start} ყოველთვე {amt} ₾ რომ ჩაგედო {name}:"},
+    "whatif_once": {"en": "🕰 If you'd put {amt} ₾ into {name} in {start}:",
+                    "ka": "🕰 {start} {amt} ₾ რომ ჩაგედო {name}:"},
+    "whatif_invested": {"en": "Put in: {v} ₾", "ka": "ჩადებული თანხა: {v} ₾"},
+    "whatif_value": {"en": "Worth today: ≈ {v} ₾ ({pct:+.0f}%)", "ka": "ღირებულება დღეს: ≈ {v} ₾ ({pct:+.0f}%)"},
+    "whatif_worst": {"en": "Toughest moment: in {when} your {inv} ₾ was worth {val} ₾ ({pct:+.0f}%)",
+                     "ka": "ყველაზე რთული მომენტი: {when} შენი {inv} ₾ ღირდა {val} ₾ ({pct:+.0f}%)"},
+    "whatif_drop": {"en": "Biggest price drop along the way: {pct:.0f}%",
+                    "ka": "ფასის ყველაზე დიდი ვარდნა ამ პერიოდში: {pct:.0f}%"},
+    "whatif_note": {"en": "Past results don't predict the future. This is not advice.",
+                    "ka": "წარსული შედეგები მომავალს არ განსაზღვრავს. ეს არ არის რჩევა."},
+    "whatif_format": {"en": "🕰 Time machine: what if you had invested in the past?\n\n"
+                            "/whatif bitcoin 2022 500 – 500 ₾ every month since January 2022\n"
+                            "/whatif nvidia 2021-06 1000 once – 1,000 ₾ once, in June 2021",
+                      "ka": "🕰 დროის მანქანა: რა მოხდებოდა, წარსულში რომ ჩაგედო?\n\n"
+                            "/whatif bitcoin 2022 500 – ყოველთვე 500 ₾, 2022 წლის იანვრიდან\n"
+                            "/whatif nvidia 2021-06 1000 once – ერთჯერადად 1,000 ₾, 2021 წლის ივნისში"},
+    "whatif_range": {"en": "Pick a start between 2000 and this month.",
+                     "ka": "აირჩიე თარიღი 2000 წლიდან მიმდინარე თვემდე."},
+    "whatif_nodata": {"en": "No price history for {sym}. Try a stock, a coin or gold, e.g. /whatif bitcoin 2022 500",
+                      "ka": "{sym}-ის ფასების ისტორია ვერ ვიპოვე. სცადე აქცია, კრიპტოვალუტა ან ოქრო, მაგალითად: /whatif bitcoin 2022 500"},
     "choose_lang": {"en": "🌐 აირჩიე ენა · Choose your language", "ka": "🌐 აირჩიე ენა · Choose your language"},
     "welcome": {"en": "👋 Hi! I'll message you when the dollar, euro, bitcoin or a stock reaches your price.\n\n"
                       "Tap a button below to start 👇\n\nქართულად: /lang ka",

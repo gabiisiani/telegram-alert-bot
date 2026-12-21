@@ -33,6 +33,18 @@ class YahooProvider:
         return out
 
 
+    def history(self, symbol: str, start: str) -> list[dict]:
+        """Monthly bars from start (YYYY-MM-DD): [{month: 'YYYY-MM', close, low}], oldest first."""
+        import yfinance as yf
+
+        try:
+            h = yf.Ticker(symbol).history(start=start, interval="1mo")
+        except Exception as e:
+            print(f"[warn] no history for {symbol}: {e}")
+            return []
+        return [{"month": idx.strftime("%Y-%m"), "close": float(r["Close"]), "low": float(r["Low"])}
+                for idx, r in h.dropna(subset=["Close"]).iterrows()]
+
     def lookup(self, name: str) -> str | None:
         """Yahoo search: a company or coin name → its symbol (first match), or None."""
         import yfinance as yf
@@ -51,8 +63,11 @@ class YahooProvider:
 class FakeProvider:
     """For tests and demos."""
 
-    def __init__(self, data: dict[str, Quote]):
-        self.data = data
+    def __init__(self, data: dict[str, Quote], hist: dict[str, list[dict]] | None = None):
+        self.data, self.hist = data, hist or {}
+
+    def history(self, symbol: str, start: str) -> list[dict]:
+        return [b for b in self.hist.get(symbol, []) if b["month"] >= start[:7]]
 
     def quotes(self, symbols: list[str]) -> dict[str, Quote]:
         return {s: self.data[s] for s in symbols if s in self.data}
@@ -162,6 +177,14 @@ class ChainProvider:
             out.update(got)
             left = [s for s in left if s not in got]
         return out
+
+    def history(self, symbol: str, start: str) -> list[dict]:
+        for p in self.providers:
+            if hasattr(p, "history"):
+                bars = p.history(symbol, start)
+                if bars:
+                    return bars
+        return []
 
     def lookup(self, name: str) -> str | None:
         for p in self.providers:

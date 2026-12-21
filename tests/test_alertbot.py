@@ -735,3 +735,54 @@ def test_start_asks_for_language_first_time_only():
     assert r.text.startswith("🇬🇪 ენა: ქართული\n\n👋 გამარჯობა!") and r.keyboard
     assert commands.handle(s, PRICES, "21", "/start").text.startswith("👋 გამარჯობა!")   # no second picker
     assert commands.handle(s, PRICES, "-5", "/start").text.startswith("👋 Hi!")          # groups skip it
+
+
+def _months(start_y, n):
+    out, y, m = [], start_y, 1
+    for _ in range(n):
+        out.append(f"{y:04d}-{m:02d}")
+        m += 1
+        if m == 13:
+            y, m = y + 1, 1
+    return out
+
+
+def test_whatif_monthly_and_once_in_both_languages():
+    from datetime import date
+    months = _months(2022, 4)
+    btc = [{"month": mo, "close": c, "low": lo} for mo, c, lo in zip(months, [40000, 20000, 30000, 40000],
+                                                                       [38000, 16000, 25000, 39000])]
+    gel = [{"month": mo, "close": 2.5, "low": 2.5} for mo in months]
+    p = FakeProvider({"BTC-USD": Quote(50000.0), "GEL=X": Quote(2.5)}, {"BTC-USD": btc, "GEL=X": gel})
+    s = fresh()
+    today = date(2022, 4, 30)
+    from alertbot import whatif
+    # 100 ₾ a month: units = 100/2.5 × (1/40000 + 1/20000 + 1/30000 + 1/40000) = 0.005333…; × 50000 × 2.5 = 667 ₾
+    text = whatif.run(p, "bitcoin", "BTC-USD", "2022-01", 100, True, "en", "Bitcoin", today)
+    assert text.startswith("🕰 If you'd put 100 ₾ into Bitcoin every month since January 2022:")
+    assert "Put in: 400 ₾" in text and "Worth today: ≈ 667 ₾ (+67%)" in text
+    assert "Toughest moment: in February 2022 your 200 ₾ was worth 150 ₾ (-25%)" in text
+    assert "Biggest price drop along the way: -60%" in text and text.endswith("This is not advice.")
+    ka = whatif.run(p, "ბიტკოინი", "BTC-USD", "2022-01", 100, True, "ka", "ბიტკოინი", today)
+    assert ka.startswith("🕰 2022 წლის იანვრიდან ყოველთვე 100 ₾ რომ ჩაგედო ბიტკოინში:")
+    assert "ყველაზე რთული მომენტი: 2022 წლის თებერვალში" in ka
+    once = whatif.run(p, "bitcoin", "BTC-USD", "2022-02", 100, False, "en", "Bitcoin", today)
+    assert once.startswith("🕰 If you'd put 100 ₾ into Bitcoin in February 2022:") and "(+150%)" in once
+    assert whatif.parse(["bitcoin", "2022", "500"]) == ("bitcoin", "2022-01", 500.0, True)
+    assert whatif.parse(["coca", "cola", "2021-6", "1000", "once"]) == ("coca cola", "2021-06", 1000.0, False)
+    assert whatif.parse(["bitcoin", "500"]) is None
+    assert commands.handle(s, p, "1", "/whatif").text.startswith("🕰 Time machine")
+    assert whatif.into("ოქრო") == "ოქროში" and whatif.into("Apple") == "Apple-ში"
+
+
+def test_whatif_command_end_to_end():
+    months = _months(2022, 2)
+    p = FakeProvider({"BTC-USD": Quote(50000.0), "GEL=X": Quote(2.5)},
+                     {"BTC-USD": [{"month": m, "close": 40000, "low": 39000} for m in months],
+                      "GEL=X": [{"month": m, "close": 2.5, "low": 2.5} for m in months]})
+    s = fresh()
+    commands.handle(s, p, "1", "/lang ka")
+    r = commands.handle(s, p, "1", "/whatif bitcoin 2022 500")
+    assert r.text.startswith("🕰 2022 წლის იანვრიდან ყოველთვე 500 ₾ რომ ჩაგედო ბიტკოინში:")
+    assert "ჩადებული თანხა: 1,000 ₾" in r.text
+    assert commands.handle(s, p, "1", "/whatif btcoin 2022 500").buttons[0] == [("bitcoin", "cmd:/whatif bitcoin 2022 500")]
