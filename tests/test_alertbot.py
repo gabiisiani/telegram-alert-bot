@@ -165,7 +165,7 @@ def test_georgian_mode_and_lari():
     s, sent = fresh(), []
     assert commands.handle(s, p, "1", "/lang de").text.startswith("Format")
     r = commands.handle(s, p, "1", "/lang ka")
-    assert r.text.startswith("🇬🇪 ენა: ქართული") and "/price BGEO" in r.text
+    assert r.text.startswith("🇬🇪 ენა: ქართული\n\n👋 გამარჯობა!")
     assert commands.handle(s, p, "1", "/price aapl").text == "AAPL: 210.00 (+5.00% დღეს)\n≈ 567.00 ₾"
     assert commands.handle(s, p, "1", "/price bgeo").text.endswith("≈ 168.75 ₾")       # 5000 pence = £50 = $62.50
     assert commands.handle(s, p, "1", "/add BGEO above 4000").text == "✅ შეტყობინება #1: BGEO.L 4,000.00-ზე მეტი (ერთჯერადი)"
@@ -724,3 +724,14 @@ def test_default_language_georgian_for_new_chats():
     bot.process_update({"message": {"chat": {"id": 11, "type": "private"}, "text": "/count"}},
                        s, p, tg, set(), default_lang="ka")
     assert tg.out[-1][1] == "You have 0 alert(s)."
+
+
+def test_start_asks_for_language_first_time_only():
+    s = fresh()
+    r = commands.handle(s, PRICES, "21", "/start")
+    assert r.text == "🌐 აირჩიე ენა · Choose your language"
+    assert r.buttons == [[("🇬🇪 ქართული", "cmd:/lang ka"), ("🇬🇧 English", "cmd:/lang en")]]
+    r = commands.handle(s, PRICES, "21", "/lang ka")
+    assert r.text.startswith("🇬🇪 ენა: ქართული\n\n👋 გამარჯობა!") and r.keyboard
+    assert commands.handle(s, PRICES, "21", "/start").text.startswith("👋 გამარჯობა!")   # no second picker
+    assert commands.handle(s, PRICES, "-5", "/start").text.startswith("👋 Hi!")          # groups skip it

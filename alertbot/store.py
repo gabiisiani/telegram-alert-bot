@@ -43,7 +43,8 @@ class Store:
         for table, column in (("alerts", "ref_price REAL"), ("users", "digest_time TEXT"),
                               ("users", "digest_last TEXT"), ("users", "pending TEXT"),
                               ("users", "kind TEXT"), ("users", "title TEXT"),
-                              ("users", "first_seen REAL"), ("users", "last_seen REAL")):
+                              ("users", "first_seen REAL"), ("users", "last_seen REAL"),
+                              ("users", "lang_chosen INTEGER")):
             try:                                             # older databases: add new columns
                 self.con.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
             except sqlite3.OperationalError:
@@ -135,10 +136,17 @@ class Store:
         row = self.con.execute("SELECT lang FROM users WHERE chat_id=?", (str(chat_id),)).fetchone()
         return row["lang"] if row else None
 
-    def set_lang(self, chat_id: str, lang: str) -> None:
-        self.con.execute("INSERT INTO users (chat_id, lang) VALUES (?,?) "
-                         "ON CONFLICT(chat_id) DO UPDATE SET lang=excluded.lang", (str(chat_id), lang))
+    def set_lang(self, chat_id: str, lang: str, chosen: bool = False) -> None:
+        """chosen=True when the person picked it themselves (not guessed from their app)."""
+        self.con.execute("INSERT INTO users (chat_id, lang, lang_chosen) VALUES (?,?,?) "
+                         "ON CONFLICT(chat_id) DO UPDATE SET lang=excluded.lang, "
+                         "lang_chosen=MAX(COALESCE(lang_chosen,0), excluded.lang_chosen)",
+                         (str(chat_id), lang, int(chosen)))
         self.con.commit()
+
+    def lang_chosen(self, chat_id: str) -> bool:
+        row = self.con.execute("SELECT lang_chosen FROM users WHERE chat_id=?", (str(chat_id),)).fetchone()
+        return bool(row and row["lang_chosen"])
 
     # ---------- morning digest ----------
     def digest_time(self, chat_id: str) -> str | None:

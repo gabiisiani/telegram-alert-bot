@@ -136,6 +136,7 @@ News alerts
                   "ka": "💵 {name}: 1 {cur} = {rate} ₾{ch}\nსაქართველოს ეროვნული ბანკის ოფიციალური კურსი"},
     "did_you_mean": {"en": "🤔 I don't know “{q}”. Did you mean:", "ka": "🤔 „{q}“ ვერ ვიპოვე. იქნებ გულისხმობდი:"},
     # ---------- buttons ----------
+    "choose_lang": {"en": "🌐 აირჩიე ენა · Choose your language", "ka": "🌐 აირჩიე ენა · Choose your language"},
     "welcome": {"en": "👋 Hi! I'll message you when the dollar, euro, bitcoin or a stock reaches your price.\n\n"
                       "Tap a button below to start 👇\n\nქართულად: /lang ka",
                 "ka": "👋 გამარჯობა! მოგწერ, როგორც კი დოლარი, ევრო, ბიტკოინი ან რომელიმე აქცია შენთვის სასურველ ფასს მიაღწევს.\n\n"

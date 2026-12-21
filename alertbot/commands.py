@@ -115,6 +115,8 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
         return menu.typed(store, provider, chat_id, text, lang)
     store.set_pending(chat_id, None)                        # a command ends any half-finished button step
 
+    if cmd == "start" and not str(chat_id).startswith("-") and not store.lang_chosen(chat_id):
+        return Reply(TEXT["choose_lang"]["ka"], [[("🇬🇪 ქართული", "cmd:/lang ka"), ("🇬🇧 English", "cmd:/lang en")]])
     if cmd in ("start", "menu"):
         return Reply(t(lang, "welcome"), keyboard=menu.keyboard(lang))
     if cmd == "help":
@@ -126,8 +128,10 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
         choice = args[0].lower() if args else ""
         if choice not in LANGS:
             return Reply(t(lang, "lang_format"))
-        store.set_lang(chat_id, choice)
-        return Reply(t(choice, "lang_set") + "\n\n" + t(choice, "help"), keyboard=menu.keyboard(choice))
+        first = not store.lang_chosen(chat_id)
+        store.set_lang(chat_id, choice, chosen=True)
+        follow = t(choice, "welcome") if first else t(choice, "help")      # first pick: the short welcome
+        return Reply(t(choice, "lang_set") + "\n\n" + follow, keyboard=menu.keyboard(choice))
 
     if cmd == "add":
         repeat = bool(args) and args[-1].lower() == "repeat"
