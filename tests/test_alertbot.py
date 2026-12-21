@@ -712,3 +712,15 @@ def test_stats_only_for_owner():
     assert "WealthyEye" in text and "Georgian: 1" in text
     bot.process_update({"message": {"chat": {"id": 8, "type": "private"}, "text": "/id"}}, s, p, tg, set())
     assert tg.out[-1][1] == "Your chat ID: 8"
+
+
+def test_default_language_georgian_for_new_chats():
+    s, tg = fresh(), GroupTG()
+    p = FakeProvider({"BTC-USD": Quote(43800.0)})
+    bot.process_update({"message": {"chat": {"id": 11, "type": "private"}, "from": {"language_code": "en"},
+                                    "text": "/count"}}, s, p, tg, set(), default_lang="ka")
+    assert tg.out[-1][1] == "გაქვს 0 შეტყობინება."
+    s.set_lang("11", "en")                                                      # a later /lang en sticks
+    bot.process_update({"message": {"chat": {"id": 11, "type": "private"}, "text": "/count"}},
+                       s, p, tg, set(), default_lang="ka")
+    assert tg.out[-1][1] == "You have 0 alert(s)."

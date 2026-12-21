@@ -27,24 +27,25 @@ def _is_admin(tg, chat: dict, user: dict) -> bool:
         return False
 
 
-def _added_to_group(u: dict, store, tg) -> None:
+def _added_to_group(u: dict, store, tg, default_lang: str = "en") -> None:
     """The bot was just added to a group: say hello and explain how admins set it up."""
     m = u["my_chat_member"]
     chat, new = m.get("chat", {}), (m.get("new_chat_member") or {}).get("status")
     if chat.get("type") not in GROUP_KINDS or new not in ("member", "administrator"):
         return
     chat_id = str(chat["id"])
-    if store.lang(chat_id) is None and (m.get("from") or {}).get("language_code") == "ka":
-        store.set_lang(chat_id, "ka")
+    if store.lang(chat_id) is None:
+        ka = (m.get("from") or {}).get("language_code") == "ka" or default_lang == "ka"
+        store.set_lang(chat_id, "ka" if ka else "en")
     store.touch(chat_id, chat["type"], chat.get("title", ""))
     tg.send(chat_id, t(store.lang(chat_id) or "en", "group_welcome"))
 
 
 def process_update(u: dict, store, provider, tg, allowed: set[str], tz: str = "Asia/Tbilisi",
-                   owners: set[str] = frozenset()) -> None:
+                   owners: set[str] = frozenset(), default_lang: str = "en") -> None:
     if "my_chat_member" in u:
         if not allowed or str(u["my_chat_member"].get("chat", {}).get("id")) in allowed:
-            _added_to_group(u, store, tg)
+            _added_to_group(u, store, tg, default_lang)
         return
     if "callback_query" in u:
         cq = u["callback_query"]
@@ -81,8 +82,9 @@ def process_update(u: dict, store, provider, tg, allowed: set[str], tz: str = "A
         log.info("ignored chat %s", chat_id)
         return
     kind = chat.get("type", "private")
-    if store.lang(chat_id) is None and (msg.get("from") or {}).get("language_code") == "ka":
-        store.set_lang(chat_id, "ka")                       # Georgian Telegram app → Georgian replies
+    if store.lang(chat_id) is None:                         # first contact: Georgian app or DEFAULT_LANG=ka → Georgian
+        ka = (msg.get("from") or {}).get("language_code") == "ka" or default_lang == "ka"
+        store.set_lang(chat_id, "ka" if ka else "en")
     store.touch(chat_id, kind, chat.get("title", ""))       # after the language check: touch creates the row
     lang = store.lang(chat_id) or "en"
     cmd, args = commands.parse(text)
@@ -164,7 +166,7 @@ def run(cfg: Config, provider=None) -> None:
             for u in tg.updates(offset, timeout=20):
                 offset = u["update_id"] + 1
                 try:
-                    process_update(u, store, provider, tg, cfg.allowed_chats, cfg.timezone, cfg.owners)
+                    process_update(u, store, provider, tg, cfg.allowed_chats, cfg.timezone, cfg.owners, cfg.default_lang)
                 except Exception as e:
                     log.exception("update failed: %s", e)
         except requests.RequestException as e:  # network or Telegram errors only; real bugs should crash loudly

@@ -18,6 +18,7 @@ class Config:
     alpaca_key: str = ""                                     # US stock prices from Alpaca instead of Yahoo
     alpaca_secret: str = ""
     timezone: str = "Asia/Tbilisi"                           # times shown in alerts
+    default_lang: str = "en"                                 # language for new chats: en or ka
     owners: set[str] = field(default_factory=set)            # chat IDs allowed to use /stats
     use_yahoo: bool = True                                   # Yahoo fills the gaps (gold, London, search)
 
@@ -41,6 +42,7 @@ def load() -> Config:
         alpaca_key=os.getenv("ALPACA_API_KEY", "").strip(),
         alpaca_secret=os.getenv("ALPACA_SECRET_KEY", "").strip(),
         timezone=os.getenv("TIMEZONE", "Asia/Tbilisi").strip() or "Asia/Tbilisi",
+        default_lang="ka" if os.getenv("DEFAULT_LANG", "en").strip().lower() == "ka" else "en",
         owners={c.strip() for c in os.getenv("OWNER_CHAT_IDS", "").split(",") if c.strip()},
         use_yahoo=os.getenv("USE_YAHOO", "1").strip() not in ("0", "false", "no"),
     )
