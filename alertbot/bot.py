@@ -8,18 +8,56 @@ from . import checker, commands, digest, menu, news, webhook
 from .config import Config, load
 from .prices import default_provider
 from .store import Store
+from .i18n import t
 from .telegram import Telegram
 
 log = logging.getLogger("alertbot")
 
 
-def process_update(u: dict, store, provider, tg, allowed: set[str], tz: str = "Asia/Tbilisi") -> None:
+GROUP_KINDS = ("group", "supergroup")
+# In groups anyone may read; changing alerts or settings is for admins
+READ_ONLY = {"price", "list", "count", "help", "start", "menu", "id", "stats"}
+
+
+def _is_admin(tg, chat: dict, user: dict) -> bool:
+    try:
+        return tg.is_admin(chat["id"], user.get("id"))
+    except Exception as e:                                   # can't check: play safe
+        log.warning("admin check failed in %s: %s", chat.get("id"), e)
+        return False
+
+
+def _added_to_group(u: dict, store, tg) -> None:
+    """The bot was just added to a group: say hello and explain how admins set it up."""
+    m = u["my_chat_member"]
+    chat, new = m.get("chat", {}), (m.get("new_chat_member") or {}).get("status")
+    if chat.get("type") not in GROUP_KINDS or new not in ("member", "administrator"):
+        return
+    chat_id = str(chat["id"])
+    if store.lang(chat_id) is None and (m.get("from") or {}).get("language_code") == "ka":
+        store.set_lang(chat_id, "ka")
+    store.touch(chat_id, chat["type"], chat.get("title", ""))
+    tg.send(chat_id, t(store.lang(chat_id) or "en", "group_welcome"))
+
+
+def process_update(u: dict, store, provider, tg, allowed: set[str], tz: str = "Asia/Tbilisi",
+                   owners: set[str] = frozenset()) -> None:
+    if "my_chat_member" in u:
+        if not allowed or str(u["my_chat_member"].get("chat", {}).get("id")) in allowed:
+            _added_to_group(u, store, tg)
+        return
     if "callback_query" in u:
         cq = u["callback_query"]
-        chat_id = str(cq["message"]["chat"]["id"])
+        chat = cq["message"]["chat"]
+        chat_id = str(chat["id"])
         if allowed and chat_id not in allowed:
             return
         data = cq.get("data", "")
+        store.touch(chat_id, chat.get("type", "private"), chat.get("title", ""))
+        reading = data == "x" or data.startswith("cmd:/price")
+        if chat.get("type") in GROUP_KINDS and not reading and not _is_admin(tg, chat, cq.get("from") or {}):
+            tg.answer_callback(cq["id"], t(store.lang(chat_id) or "en", "admins_only")[:190])
+            return
         if data.startswith("cmd:"):                          # "Did you mean…" button: run the corrected command
             tg.answer_callback(cq["id"])
             _reply(tg, chat_id, commands.handle(store, provider, chat_id, data[4:], tz=tz))
@@ -34,16 +72,51 @@ def process_update(u: dict, store, provider, tg, allowed: set[str], tz: str = "A
         return
 
     msg = u.get("message") or {}
-    chat_id = str(msg.get("chat", {}).get("id", ""))
+    chat = msg.get("chat", {})
+    chat_id = str(chat.get("id", ""))
     text = msg.get("text", "")
     if not chat_id or not text:
         return
     if allowed and chat_id not in allowed:
         log.info("ignored chat %s", chat_id)
         return
+    kind = chat.get("type", "private")
     if store.lang(chat_id) is None and (msg.get("from") or {}).get("language_code") == "ka":
         store.set_lang(chat_id, "ka")                       # Georgian Telegram app → Georgian replies
+    store.touch(chat_id, kind, chat.get("title", ""))       # after the language check: touch creates the row
+    lang = store.lang(chat_id) or "en"
+    cmd, args = commands.parse(text)
+    if cmd == "id":
+        tg.send(chat_id, t(lang, "your_id", id=chat_id))
+        return
+    if cmd == "stats":
+        if chat_id in owners:
+            tg.send(chat_id, stats_text(store))
+        return                                              # strangers get no answer: /stats isn't advertised
+    if kind in GROUP_KINDS:
+        if not cmd:
+            return                                          # ordinary group chat isn't for the bot
+        changes = cmd not in READ_ONLY and not (cmd == "news" and (not args or args[0].lower() == "list"))
+        if changes and not _is_admin(tg, chat, msg.get("from") or {}):
+            tg.send(chat_id, t(lang, "admins_only"))
+            return
     _reply(tg, chat_id, commands.handle(store, provider, chat_id, text, tz=tz))
+
+
+def stats_text(store, now: float | None = None) -> str:
+    s = store.stats(now)
+    top = ", ".join(f"{sym} ({n})" for sym, n in s["top"]) or "–"
+    groups = "\n".join(f"  • {g}" for g in s["group_list"])
+    return (f"📊 Bot stats\n\n"
+            f"Chats: {s['chats']} ({s['private']} people, {s['groups']} groups)\n"
+            f"New this week: {s['new_week']}\n"
+            f"Active today: {s['active_day']} · this week: {s['active_week']}\n"
+            f"Georgian: {s['georgian']}\n\n"
+            f"Alerts: {s['alerts']} from {s['with_alerts']} chats\n"
+            f"Morning digest on: {s['digest']}\n"
+            f"News keywords: {s['news']}\n"
+            f"Top symbols: {top}"
+            + (f"\n\nGroups:\n{groups}" if groups else ""))
 
 
 def _reply(tg, chat_id: str, reply) -> None:
@@ -91,7 +164,7 @@ def run(cfg: Config, provider=None) -> None:
             for u in tg.updates(offset, timeout=20):
                 offset = u["update_id"] + 1
                 try:
-                    process_update(u, store, provider, tg, cfg.allowed_chats, cfg.timezone)
+                    process_update(u, store, provider, tg, cfg.allowed_chats, cfg.timezone, cfg.owners)
                 except Exception as e:
                     log.exception("update failed: %s", e)
         except requests.RequestException as e:  # network or Telegram errors only; real bugs should crash loudly

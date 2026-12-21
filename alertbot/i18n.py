@@ -140,6 +140,24 @@ News alerts
                       "Tap a button below to start 👇\n\nქართულად: /lang ka",
                 "ka": "👋 გამარჯობა! მოგწერ, როცა დოლარი, ევრო, ბიტკოინი ან აქცია შენთვის სასურველ ფასს მიაღწევს.\n\n"
                       "დასაწყებად აირჩიე ღილაკი ქვემოთ 👇"},
+    "group_welcome": {
+        "en": "👋 Hi everyone! I'm a price and news alert bot.\n\n"
+              "Admins can set me up for this group:\n"
+              "/digest on – a morning summary here every day at 09:00\n"
+              "/add bitcoin below 40000 – alert the group when it happens\n"
+              "/add დოლარი above 2.80 – lari rate alerts\n"
+              "/news add bm.ge – Georgian business news\n\n"
+              "Everyone can use /price bitcoin and /list.\nქართულად: /lang ka",
+        "ka": "👋 გამარჯობა ყველას! მე ვარ ფასებისა და სიახლეების ბოტი.\n\n"
+              "ადმინებს შეუძლიათ ჩემი მორგება ამ ჯგუფისთვის:\n"
+              "/digest on – დილის მიმოხილვა აქ ყოველდღე 09:00-ზე\n"
+              "/add bitcoin below 40000 – ჯგუფს შევატყობინებ, როცა მოხდება\n"
+              "/add დოლარი above 2.80 – ლარის კურსის შეტყობინებები\n"
+              "/news add bm.ge – ქართული ბიზნეს სიახლეები\n\n"
+              "ყველას შეუძლია /price bitcoin და /list.\nEnglish: /lang en"},
+    "admins_only": {"en": "🔒 In groups, only admins can change alerts and settings. Everyone can use /price and /list.",
+                    "ka": "🔒 ჯგუფში პარამეტრებს მხოლოდ ადმინები ცვლიან. ყველას შეუძლია /price და /list."},
+    "your_id": {"en": "Your chat ID: {id}", "ka": "შენი ჩატის ID: {id}"},
     "btn_rates": {"en": "💵 Rates", "ka": "💵 კურსი"},
     "btn_new": {"en": "🔔 New alert", "ka": "🔔 ახალი შეტყობინება"},
     "btn_list": {"en": "📋 My alerts", "ka": "📋 ჩემი სია"},

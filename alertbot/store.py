@@ -41,11 +41,47 @@ class Store:
         self.con.row_factory = sqlite3.Row
         self.con.executescript(SCHEMA)
         for table, column in (("alerts", "ref_price REAL"), ("users", "digest_time TEXT"),
-                              ("users", "digest_last TEXT"), ("users", "pending TEXT")):
+                              ("users", "digest_last TEXT"), ("users", "pending TEXT"),
+                              ("users", "kind TEXT"), ("users", "title TEXT"),
+                              ("users", "first_seen REAL"), ("users", "last_seen REAL")):
             try:                                             # older databases: add new columns
                 self.con.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
             except sqlite3.OperationalError:
                 pass
+
+    # ---------- who uses the bot ----------
+    def touch(self, chat_id: str, kind: str = "private", title: str = "", when: float | None = None) -> None:
+        """Remember that a chat used the bot: for /stats. kind is private, group, supergroup or channel."""
+        when = when or time.time()
+        self.con.execute("INSERT INTO users (chat_id, kind, title, first_seen, last_seen) VALUES (?,?,?,?,?) "
+                         "ON CONFLICT(chat_id) DO UPDATE SET kind=excluded.kind, last_seen=excluded.last_seen, "
+                         "title=COALESCE(NULLIF(excluded.title,''), title), "
+                         "first_seen=COALESCE(first_seen, excluded.first_seen)",
+                         (str(chat_id), kind, title, when, when))
+        self.con.commit()
+
+    def stats(self, now: float | None = None) -> dict:
+        now = now or time.time()
+        q = lambda sql, *a: self.con.execute(sql, a).fetchone()[0]  # noqa: E731
+        day, week = now - 86400, now - 7 * 86400
+        return {
+            "chats": q("SELECT COUNT(*) FROM users WHERE last_seen IS NOT NULL"),
+            "private": q("SELECT COUNT(*) FROM users WHERE last_seen IS NOT NULL AND COALESCE(kind,'private')='private'"),
+            "groups": q("SELECT COUNT(*) FROM users WHERE kind IN ('group','supergroup','channel')"),
+            "new_week": q("SELECT COUNT(*) FROM users WHERE first_seen >= ?", week),
+            "active_day": q("SELECT COUNT(*) FROM users WHERE last_seen >= ?", day),
+            "active_week": q("SELECT COUNT(*) FROM users WHERE last_seen >= ?", week),
+            "georgian": q("SELECT COUNT(*) FROM users WHERE lang='ka' AND last_seen IS NOT NULL"),
+            "alerts": q("SELECT COUNT(*) FROM alerts"),
+            "with_alerts": q("SELECT COUNT(DISTINCT chat_id) FROM alerts"),
+            "digest": q("SELECT COUNT(*) FROM users WHERE digest_time IS NOT NULL"),
+            "news": q("SELECT COUNT(*) FROM news"),
+            "top": [(r[0], r[1]) for r in self.con.execute(
+                "SELECT symbol, COUNT(*) n FROM alerts GROUP BY symbol ORDER BY n DESC, symbol LIMIT 5")],
+            "group_list": [(r["title"] or r["chat_id"]) for r in self.con.execute(
+                "SELECT chat_id, title FROM users WHERE kind IN ('group','supergroup','channel') "
+                "ORDER BY last_seen DESC LIMIT 10")],
+        }
 
     # ---------- price alerts ----------
     def add_alert(self, chat_id: str, symbol: str, kind: str, value: float, repeat: bool = False,

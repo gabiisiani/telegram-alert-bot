@@ -654,3 +654,61 @@ def test_telegram_keyboard_format(monkeypatch):
     tg.set_commands(commands.MENU_KA, lang="ka")
     assert calls[1]["language_code"] == "ka"
     assert [c for c, _ in commands.MENU] == [c for c, _ in commands.MENU_KA]
+
+
+class GroupTG:
+    """Fake Telegram for group tests: admins are listed by user id."""
+    def __init__(self, admins=()):
+        self.out, self.admins, self.answers = [], set(admins), []
+
+    def send(self, chat_id, text, buttons=None, keyboard=None):
+        self.out.append((chat_id, text))
+
+    def is_admin(self, chat_id, user_id):
+        return user_id in self.admins
+
+    def answer_callback(self, cid, text=""):
+        self.answers.append(text)
+
+
+def _group_msg(text, user_id, lang="en"):
+    return {"message": {"chat": {"id": -100, "type": "supergroup", "title": "WealthyEye"},
+                        "from": {"id": user_id, "language_code": lang}, "text": text}}
+
+
+def test_group_mode_admins_change_everyone_reads():
+    s, tg = fresh(), GroupTG(admins={1})
+    p = FakeProvider({"BTC-USD": Quote(43800.0)})
+    bot.process_update({"my_chat_member": {"chat": {"id": -100, "type": "supergroup", "title": "WealthyEye"},
+                                           "from": {"id": 1, "language_code": "ka"},
+                                           "new_chat_member": {"status": "member"}}}, s, p, tg, set())
+    assert tg.out[-1][1].startswith("👋 გამარჯობა ყველას")                     # welcome, in the adder's language
+    bot.process_update(_group_msg("/add bitcoin below 40000", 2), s, p, tg, set())
+    assert "ადმინები" in tg.out[-1][1] and s.alerts("-100") == []               # member: refused
+    bot.process_update(_group_msg("/add bitcoin below 40000", 1), s, p, tg, set())
+    assert len(s.alerts("-100")) == 1                                          # admin: allowed
+    bot.process_update(_group_msg("/price bitcoin", 2), s, p, tg, set())
+    assert tg.out[-1][1].startswith("BTC-USD")                                 # anyone can read
+    n = len(tg.out)
+    bot.process_update(_group_msg("just chatting about bitcoin", 2), s, p, tg, set())
+    assert len(tg.out) == n                                                    # normal chat is ignored
+    bot.process_update({"callback_query": {"id": "c", "data": "new", "from": {"id": 2},
+                                           "message": {"chat": {"id": -100, "type": "supergroup"}}}},
+                       s, p, tg, set())
+    assert tg.answers and len(tg.out) == n                                     # member buttons refused
+
+
+def test_stats_only_for_owner():
+    s, tg = fresh(), GroupTG()
+    p = FakeProvider({"BTC-USD": Quote(43800.0)})
+    bot.process_update({"message": {"chat": {"id": 7, "type": "private"}, "from": {"id": 7, "language_code": "ka"},
+                                    "text": "/add bitcoin below 40000"}}, s, p, tg, set())
+    bot.process_update(_group_msg("/price bitcoin", 3), s, p, tg, set())
+    bot.process_update({"message": {"chat": {"id": 9, "type": "private"}, "text": "/stats"}}, s, p, tg, set(), owners={"8"})
+    assert tg.out[-1][0] != "9" or "stats" not in tg.out[-1][1].lower()         # stranger: silence
+    bot.process_update({"message": {"chat": {"id": 8, "type": "private"}, "text": "/stats"}}, s, p, tg, set(), owners={"8"})
+    text = tg.out[-1][1]
+    assert text.startswith("📊 Bot stats") and "people, 1 groups" in text and "BTC-USD (1)" in text
+    assert "WealthyEye" in text and "Georgian: 1" in text
+    bot.process_update({"message": {"chat": {"id": 8, "type": "private"}, "text": "/id"}}, s, p, tg, set())
+    assert tg.out[-1][1] == "Your chat ID: 8"

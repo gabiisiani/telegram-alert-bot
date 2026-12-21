@@ -42,10 +42,15 @@ class Telegram:
         return self.call("answerCallbackQuery", callback_query_id=callback_id, text=text)
 
     def updates(self, offset: int | None, timeout: int) -> list[dict]:
-        params = {"timeout": timeout, "allowed_updates": json.dumps(["message", "callback_query"])}
+        params = {"timeout": timeout, "allowed_updates": json.dumps(["message", "callback_query", "my_chat_member"])}
         if offset:
             params["offset"] = offset
         return self.call("getUpdates", http_timeout=timeout + 30, **params) or []
+
+    def is_admin(self, chat_id, user_id) -> bool:
+        """True if this user is an owner or admin of the group."""
+        member = self.call("getChatMember", chat_id=chat_id, user_id=user_id) or {}
+        return member.get("status") in ("creator", "administrator")
 
     def set_commands(self, commands: list[tuple[str, str]], lang: str = ""):
         """Fills the `/` menu in Telegram, so users don't need to remember commands."""
