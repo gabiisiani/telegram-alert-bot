@@ -51,9 +51,9 @@ Add the word repeat at the end to keep the alert after it fires.
 /price dollar · /price euro – lari rate (National Bank of Georgia)
 
 News alerts
-/news add Nvidia – new headlines mentioning Nvidia
+/news add Nvidia – new headlines on any topic, sent to you automatically
 /news add bm.ge – every new headline from Business Media Georgia
-/news oil – the latest headlines right now
+/news oil – the latest headlines on any topic, right now: oil, Fed, Tesla, gold, elections…
 /news list · /news remove 2
 
 /menu – show the buttons
@@ -86,9 +86,9 @@ News alerts
 სახელებითაც შეგიძლია: /price მაიკროსოფტი · /price ოქრო · /price საქართველოს ბანკი
 
 სიახლეები
-/news add Nvidia – ახალი სტატიები Nvidia-ზე
+/news add Nvidia – ახალი სტატიები ნებისმიერ თემაზე, ავტომატურად
 /news add bm.ge – ყველა ახალი სტატია BM.ge-დან
-/news oil – ბოლო სიახლეები ახლავე
+/news ნავთობი – ბოლო სიახლეები ნებისმიერ თემაზე, ახლავე: ნავთობი, Fed, Tesla, ოქრო, არჩევნები…
 /news list · /news remove 2
 
 ბრძანებები ქართულადაც მუშაობს: /ფასი ოქრო · /სია · /რაოდენობა
