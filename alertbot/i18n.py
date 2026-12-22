@@ -37,6 +37,7 @@ TEXT = {
 Price alerts
 /add AAPL above 200 – tell me when AAPL is at or above 200
 /add BTC-USD below 40000 – crypto works too
+💡 Any stock or crypto: use its code, e.g. TSLA, ETH-USD, DOGE-USD, or its name: tesla, ethereum, dogecoin
 /add TSLA move 5 – tell me when TSLA moves 5% in a day
 Add the word repeat at the end to keep the alert after it fires.
 
@@ -62,6 +63,7 @@ News alerts
 ფასის შეტყობინებები
 /add AAPL above 200 – შეგატყობინებ, როგორც კი AAPL 200-ს მიაღწევს ან გადააჭარბებს
 /add BTC-USD below 40000 – კრიპტოვალუტაზეც მუშაობს
+💡 შეგიძლია დაამატო ნებისმიერი აქცია ან კრიპტოვალუტა: მისი კოდით, მაგალითად, TSLA, ETH-USD, DOGE-USD, ან სახელით: tesla, ethereum, dogecoin
 /add TSLA move 5 – შეგატყობინებ, როგორც კი TSLA ერთ დღეში 5%-ით შეიცვლება
 ბოლოში დაამატე repeat, თუ გინდა, რომ შეტყობინება გაგზავნის შემდეგაც დარჩეს.
 
