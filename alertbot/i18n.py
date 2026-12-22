@@ -11,6 +11,11 @@ ALIASES = {
     "btc": "BTC-USD", "bitcoin": "BTC-USD", "ბიტკოინი": "BTC-USD",
     "eth": "ETH-USD", "ethereum": "ETH-USD", "ეთერიუმი": "ETH-USD",
     "sol": "SOL-USD", "solana": "SOL-USD",
+    "doge": "DOGE-USD", "dogecoin": "DOGE-USD", "xrp": "XRP-USD", "ripple": "XRP-USD",
+    "ada": "ADA-USD", "cardano": "ADA-USD", "bnb": "BNB-USD", "ltc": "LTC-USD", "litecoin": "LTC-USD",
+    "ton": "TON11419-USD", "toncoin": "TON11419-USD", "trx": "TRX-USD", "tron": "TRX-USD",
+    "avax": "AVAX-USD", "avalanche": "AVAX-USD", "dot": "DOT-USD", "polkadot": "DOT-USD",
+    "link": "LINK-USD", "chainlink": "LINK-USD", "shib": "SHIB-USD", "pepe": "PEPE24478-USD",
     "gold": "GC=F", "ოქრო": "GC=F", "silver": "SI=F", "ვერცხლი": "SI=F",
     # Georgian spellings of popular companies
     "ეფლი": "AAPL", "ეპლი": "AAPL", "მაიკროსოფტი": "MSFT", "ნვიდია": "NVDA", "ტესლა": "TSLA",
@@ -47,6 +52,7 @@ Add the word repeat at the end to keep the alert after it fires.
 News alerts
 /news add Nvidia – new headlines mentioning Nvidia
 /news add bm.ge – every new headline from Business Media Georgia
+/news oil – the latest headlines right now
 /news list · /news remove 2
 
 /menu – show the buttons
@@ -80,6 +86,7 @@ News alerts
 სიახლეები
 /news add Nvidia – ახალი სტატიები Nvidia-ზე
 /news add bm.ge – ყველა ახალი სტატია BM.ge-დან
+/news oil – ბოლო სიახლეები ახლავე
 /news list · /news remove 2
 
 ბრძანებები ქართულადაც მუშაობს: /ფასი ოქრო · /სია · /რაოდენობა
@@ -114,6 +121,10 @@ News alerts
     "news_missing": {"en": "No keyword #{n}.", "ka": "საკვანძო სიტყვა #{n} ვერ მოიძებნა."},
     "news_empty": {"en": "No news keywords yet. Try /news add Nvidia",
                    "ka": "ჯერ არცერთი საკვანძო სიტყვა არ გაქვს. სცადე: /news add Nvidia"},
+    "news_now_head": {"en": "📰 Latest on “{kw}”:", "ka": "📰 ბოლო სიახლეები თემაზე „{kw}“:"},
+    "news_now_none": {"en": "No fresh headlines on “{kw}” right now.", "ka": "თემაზე „{kw}“ ახალი სტატიები ახლა ვერ ვიპოვე."},
+    "news_now_tip": {"en": "Get new ones automatically: /news add {kw}",
+                     "ka": "ახალი სტატიები ავტომატურად რომ მიიღო: /news add {kw}"},
     "news_head": {"en": "News keywords:", "ka": "საკვანძო სიტყვები:"},
     "unknown": {"en": "Unknown command. Send /help", "ka": "უცნობი ბრძანება. გაგზავნე /help"},
     "lang_set": {"en": "🇬🇧 Language: English", "ka": "🇬🇪 ენა: ქართული"},

@@ -252,15 +252,42 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
         if sub == "add" and len(args) > 1:
             kw = " ".join(args[1:])
             return Reply(t(lang, "news_added" if store.add_news(chat_id, kw) else "news_dup", kw=kw))
-        if sub == "remove" and len(args) > 1 and args[1].lstrip("#").isdigit():
-            n = int(args[1].lstrip("#"))
-            return Reply(t(lang, "news_removed" if store.remove_news(chat_id, n) else "news_missing", n=n))
+        if sub == "remove" and len(args) > 1:
+            if args[1].lstrip("#").isdigit():
+                n = int(args[1].lstrip("#"))
+            else:                                           # /news remove nvidia: by name, not only by number
+                want = " ".join(args[2 - 1:]).lower()
+                n = next((r["id"] for r in store.news(chat_id) if r["keyword"].lower() == want), 0)
+            return Reply(t(lang, "news_removed" if n and store.remove_news(chat_id, n) else "news_missing",
+                           n=n or " ".join(args[1:])))
+        if sub in ("now", "ახლა") and len(args) > 1 or sub not in ("list", "add", "remove", "now", "ახლა"):
+            return _news_now(" ".join(args[1:] if sub in ("now", "ახლა") else args), lang)
         rows = store.news(chat_id)
         if not rows:
             return Reply(t(lang, "news_empty"))
         return Reply(t(lang, "news_head") + "\n" + "\n".join(f"#{r['id']} {r['keyword']}" for r in rows))
 
     return Reply(t(lang, "unknown"))
+
+
+def _news_now(topic: str, lang: str, fetch_fn=None) -> Reply:
+    """The latest headlines on a topic, right now: /news oil or /news now anthropic."""
+    from . import news
+    try:
+        items = (fetch_fn or news.fetch)(topic, lang, 5)
+    except Exception as e:
+        print(f"[warn] news now failed for {topic}: {e}")
+        items = []
+    if not items:
+        return Reply(t(lang, "news_now_none", kw=topic))
+    lines, links = [t(lang, "news_now_head", kw=topic)], []
+    for i, it in enumerate(items, 1):
+        title, source = news.split_source(it["title"], it.get("source", ""))
+        lines.append(f"\n{i}. {title}" + (f" — {source}" if source else ""))
+        if it.get("link", "").startswith("http"):
+            links.append((f"{i} ↗", it["link"]))
+    lines.append("\n" + t(lang, "news_now_tip", kw=topic))
+    return Reply("\n".join(lines), [links] if links else None)
 
 
 def handle_button(store, chat_id: str, data: str) -> str:

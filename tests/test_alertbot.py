@@ -815,3 +815,17 @@ def test_share_feedback_and_disclaimer():
                                     "text": "/feedback add Tesla in lari"}}, s, PRICES, tg, set(), owners={"8"})
     assert tg.out[-2] == ("8", "💬 Feedback from @dato (5):\nadd Tesla in lari")
     assert tg.out[-1][0] == "5" and tg.out[-1][1].startswith("🙏")
+
+
+def test_news_now_and_remove_by_name():
+    s = fresh()
+    feed = [{"title": "Oil jumps on supply fears - Reuters", "link": "https://r/1", "source": "Reuters"},
+            {"title": "OPEC meets - CNN", "link": "https://c/2", "source": "CNN"}]
+    r = commands._news_now("oil", "en", lambda q, lang, n: feed)
+    assert r.text.startswith("📰 Latest on “oil”:\n\n1. Oil jumps on supply fears — Reuters")
+    assert r.buttons == [[("1 ↗", "https://r/1"), ("2 ↗", "https://c/2")]]
+    assert r.text.endswith("/news add oil")
+    assert "„ნავთობი“" in commands._news_now("ნავთობი", "ka", lambda q, lang, n: []).text
+    commands.handle(s, PRICES, "1", "/news add Nvidia")
+    assert commands.handle(s, PRICES, "1", "/news remove nvidia").text == "🗑 Removed."
+    assert commands.handle(s, PRICES, "1", "/news list").text.startswith("No news keywords")
