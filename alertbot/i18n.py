@@ -357,3 +357,16 @@ def share_button(text: str, lang: str) -> list[tuple[str, str]] | None:
             break
         body = body[: int(len(body) * 0.85)].rstrip() + "…"
     return [(t(lang, "share"), url)]
+
+
+def ago(ts: float | None, lang: str, now: float | None = None) -> str:
+    """' · 3 min ago' / ' · 3 წთ წინ'; empty when the time is unknown."""
+    import time
+    if not ts:
+        return ""
+    m = max(0, int(((now or time.time()) - ts) // 60))
+    if m < 60:
+        return f" · {m} {'წთ წინ' if lang == 'ka' else 'min ago'}"
+    if m < 48 * 60:
+        return f" · {m // 60} {'სთ წინ' if lang == 'ka' else 'h ago'}"
+    return f" · {m // 1440} {'დღის წინ' if lang == 'ka' else 'days ago'}"

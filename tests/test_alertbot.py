@@ -73,7 +73,7 @@ def test_news_first_check_is_silent_then_only_new_headlines():
 def test_news_rss_parse():
     xml = """<rss><channel><item><title>Big news</title><link>https://n/1</link><source>Reuters</source></item>
              </channel></rss>"""
-    assert news.parse(xml) == [{"title": "Big news", "link": "https://n/1", "source": "Reuters"}]
+    assert news.parse(xml) == [{"title": "Big news", "link": "https://n/1", "source": "Reuters", "published": None}]
 
 
 class FakeTG:
@@ -829,3 +829,21 @@ def test_news_now_and_remove_by_name():
     commands.handle(s, PRICES, "1", "/news add Nvidia")
     assert commands.handle(s, PRICES, "1", "/news remove nvidia").text == "🗑 Removed."
     assert commands.handle(s, PRICES, "1", "/news list").text.startswith("No news keywords")
+
+
+def test_news_newest_first_and_fresh_only():
+    now = 1_800_000_000
+    items = [{"title": "Old", "link": "a", "published": now - 6 * 86400},
+             {"title": "Three minutes", "link": "b", "published": now - 180},
+             {"title": "Two hours", "link": "c", "published": now - 7200},
+             {"title": "Two hours", "link": "c", "published": now - 7200}]
+    got = news.newest(items, 5, max_age_hours=24, now=now)
+    assert [i["title"] for i in got] == ["Three minutes", "Two hours"]                # sorted, deduped, no old
+    xml = ("<rss><channel><item><title>T - CNN</title><link>l</link><source>CNN</source>"
+           "<pubDate>Tue, 22 Dec 2026 16:50:00 GMT</pubDate></item></channel></rss>")
+    assert news.parse(xml)[0]["published"] == 1797958200.0
+    from alertbot.i18n import ago
+    assert ago(now - 180, "en", now) == " · 3 min ago" and ago(now - 7200, "ka", now) == " · 2 სთ წინ"
+    r = commands._news_now("anthropic", "en", lambda q, lang, n: [
+        {"title": "Anthropic falls - Reuters", "link": "https://x", "source": "Reuters", "published": None}])
+    assert "1. Anthropic falls — Reuters" in r.text

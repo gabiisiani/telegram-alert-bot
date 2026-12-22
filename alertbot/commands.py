@@ -283,7 +283,8 @@ def _news_now(topic: str, lang: str, fetch_fn=None) -> Reply:
     lines, links = [t(lang, "news_now_head", kw=topic)], []
     for i, it in enumerate(items, 1):
         title, source = news.split_source(it["title"], it.get("source", ""))
-        lines.append(f"\n{i}. {title}" + (f" — {source}" if source else ""))
+        from .i18n import ago
+        lines.append(f"\n{i}. {title}" + (f" — {source}" if source else "") + ago(it.get("published"), lang))
         if it.get("link", "").startswith("http"):
             links.append((f"{i} ↗", it["link"]))
     lines.append("\n" + t(lang, "news_now_tip", kw=topic))

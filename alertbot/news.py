@@ -36,11 +36,36 @@ def why(symbol: str, lang: str = "en", fetch_fn=None) -> dict | None:
     return {"title": title, "source": source, "link": items[0]["link"]}
 
 
-def parse(xml_text: str, n: int = 5) -> list[dict]:
+def _published(text: str | None) -> float | None:
+    from email.utils import parsedate_to_datetime
+    try:
+        return parsedate_to_datetime(text).timestamp() if text else None
+    except (TypeError, ValueError):
+        return None
+
+
+def parse(xml_text: str, n: int = 100) -> list[dict]:
     root = ET.fromstring(xml_text)
     return [{"title": (i.findtext("title") or "").strip(), "link": (i.findtext("link") or "").strip(),
-             "source": (i.findtext("source") or "").strip()}
+             "source": (i.findtext("source") or "").strip(), "published": _published(i.findtext("pubDate"))}
             for i in root.findall("channel/item")[:n]]
+
+
+def newest(items: list[dict], n: int, max_age_hours: float | None = None, now: float | None = None) -> list[dict]:
+    """Newest first, one copy of each story, optionally only those from the last max_age_hours.
+    Google News sorts by relevance, so without this a week-old article can come first."""
+    import time
+    now = now or time.time()
+    seen, out = set(), []
+    for it in sorted(items, key=lambda i: i.get("published") or 0, reverse=True):
+        key = it.get("link") or it.get("title")
+        if key in seen:
+            continue
+        seen.add(key)
+        if max_age_hours is not None and it.get("published") and now - it["published"] > max_age_hours * 3600:
+            continue
+        out.append(it)
+    return out[:n]
 
 
 # Shortcuts for whole sites: /news add bm.ge → every new BM.ge headline
@@ -52,11 +77,37 @@ def query_for(keyword: str) -> str:
     return SITES.get(keyword.strip().lower(), keyword)
 
 
+def _georgian(text: str) -> bool:
+    return any("\u10d0" <= ch <= "\u10ff" for ch in text)
+
+
+def _get(q: str, edition: str, days: int) -> list[dict]:
+    url = f"https://news.google.com/rss/search?q={quote(q)}+when:{days}d&{EDITIONS[edition]}"
+    return parse(net.call(lambda: requests.get(url, timeout=20), tries=2).text)
+
+
 def fetch(keyword: str, lang: str = "en", n: int = 5) -> list[dict]:
+    """The n newest headlines on a keyword, from the last 24 hours (3 days if there's nothing newer).
+    Worldwide (English) news for Latin keywords; Georgian news for Georgian words and BM.ge;
+    Georgian users get both for Latin keywords."""
     q = query_for(keyword)
-    edition = EDITIONS["ka"] if lang == "ka" or q.startswith("site:bm.ge") else EDITIONS["en"]
-    url = f"https://news.google.com/rss/search?q={quote(q)}+when:1d&{edition}"
-    return parse(net.call(lambda: requests.get(url, timeout=20), tries=2).text, n)
+    if q.startswith("site:bm.ge") or _georgian(q):
+        editions = ["ka"]
+    else:
+        editions = ["en", "ka"] if lang == "ka" else ["en"]
+    for days in (1, 3):
+        items = []
+        for ed in editions:
+            try:
+                items += _get(q, ed, days)
+            except Exception as e:
+                if ed == editions[0] and len(editions) == 1:
+                    raise
+                print(f"[warn] news ({ed}) failed for {keyword}: {e}")
+        fresh = newest(items, n, max_age_hours=24 * days)
+        if fresh:
+            return fresh
+    return []
 
 
 def run(store, send, fetch_fn=fetch, first_run_silent: bool = True) -> int:
