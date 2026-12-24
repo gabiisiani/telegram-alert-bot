@@ -1,3 +1,4 @@
+import re
 """Keyword news alerts from Google News RSS. Each chat gets each headline once.
 Georgian users search Google News Georgia (Georgian-language sources). "bm.ge" follows Business Media Georgia."""
 import xml.etree.ElementTree as ET
@@ -73,8 +74,24 @@ SITES = {"bm.ge": "site:bm.ge", "bm": "site:bm.ge", "bmg": "site:bm.ge", "ბმ
 EDITIONS = {"en": "hl=en-US&gl=US&ceid=US:en", "ka": "hl=ka&gl=GE&ceid=GE:ka"}
 
 
+_FILLER = re.compile(
+    r"^(?:news|headlines|latest|any)\s+(?:news\s+)?|^(?:on|about|for|regarding)\s+|"
+    r"\s+(?:news|headlines|updates?)$|\s+(?:this|last|past)\s+(?:week|weekend|month)$|"
+    r"\s+(?:today|right now|now|lately)$|"
+    r"\s+(?:შესახებ|დღეს|ამ კვირაში|სიახლეები|ახალი ამბები)$", re.I)
+
+
+def clean(keyword: str) -> str:
+    """Drops chat filler so '/news on traffic this weekend' searches 'traffic'."""
+    k, prev = keyword.strip(" ?!.,"), None
+    while k != prev:
+        prev, k = k, _FILLER.sub("", k).strip(" ?!.,")
+    return k or keyword.strip()
+
+
 def query_for(keyword: str) -> str:
-    return SITES.get(keyword.strip().lower(), keyword)
+    k = clean(keyword)
+    return SITES.get(k.lower(), k)
 
 
 def _georgian(text: str) -> bool:
@@ -95,18 +112,21 @@ def fetch(keyword: str, lang: str = "en", n: int = 5) -> list[dict]:
         editions = ["ka"]
     else:
         editions = ["en", "ka"] if lang == "ka" else ["en"]
-    for days in (1, 3):
+    ok, last_err = False, None
+    for days in (1, 3, 7):
         items = []
         for ed in editions:
             try:
                 items += _get(q, ed, days)
+                ok = True
             except Exception as e:
-                if ed == editions[0] and len(editions) == 1:
-                    raise
+                last_err = e
                 print(f"[warn] news ({ed}) failed for {keyword}: {e}")
         fresh = newest(items, n, max_age_hours=24 * days)
         if fresh:
             return fresh
+    if not ok and last_err:
+        raise last_err     # couldn't reach Google News at all: say so, don't pretend there's no news
     return []
 
 

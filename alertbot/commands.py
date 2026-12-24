@@ -277,7 +277,8 @@ def _news_now(topic: str, lang: str, fetch_fn=None) -> Reply:
         items = (fetch_fn or news.fetch)(topic, lang, 5)
     except Exception as e:
         print(f"[warn] news now failed for {topic}: {e}")
-        items = []
+        return Reply(t(lang, "news_now_err"))
+    topic = news.clean(topic)
     if not items:
         return Reply(t(lang, "news_now_none", kw=topic))
     lines, links = [t(lang, "news_now_head", kw=topic)], []
