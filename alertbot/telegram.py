@@ -1,5 +1,6 @@
 """Minimal Telegram Bot API client with retries and inline buttons."""
 import json
+from urllib.parse import quote
 
 import requests
 
@@ -18,7 +19,12 @@ class Telegram:
                                                timeout=http_timeout))
             r.raise_for_status()
         except requests.RequestException as e:              # the URL in the error holds the token: keep it out of logs
-            raise type(e)(str(e).replace(self.token, "<token>"), response=e.response) from None
+            msg = str(e)
+            for t in (self.token, quote(self.token, safe=":")):
+                msg = msg.replace(t, "<token>")
+            if "api.telegram.org/bot" in msg:           # never log anything that could still hold the token
+                msg = msg.split("api.telegram.org/bot")[0] + "api.telegram.org/bot<token>/" + method
+            raise type(e)(msg, response=e.response) from None
         return r.json().get("result")
 
     def send(self, chat_id, text: str, buttons: list[list[tuple[str, str]]] | None = None,

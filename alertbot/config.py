@@ -25,7 +25,7 @@ class Config:
 
 def load() -> Config:
     load_dotenv(override=True)
-    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    token = "".join(os.getenv("TELEGRAM_BOT_TOKEN", "").split())   # pasted tokens can carry spaces or line breaks
     if not token:
         raise SystemExit("Set TELEGRAM_BOT_TOKEN in .env (get one from @BotFather).")
     allowed = {c.strip() for c in os.getenv("ALLOWED_CHAT_IDS", "").split(",") if c.strip()}
