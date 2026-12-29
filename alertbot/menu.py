@@ -7,6 +7,7 @@ from .i18n import ALIASES, LANGS, LARI_PAIRS, TEXT, USD_PRICED, in_gel, money, r
 
 # One-tap choices: symbol → (icon, name per language)
 QUICK = {"USD/GEL": ("💵", {"en": "Dollar", "ka": "დოლარი"}), "EUR/GEL": ("💶", {"en": "Euro", "ka": "ევრო"}),
+         "GBP/GEL": ("💷", {"en": "Pound", "ka": "ფუნტი"}),
          "BTC-USD": ("🪙", {"en": "Bitcoin", "ka": "ბიტკოინი"}), "GC=F": ("🥇", {"en": "Gold", "ka": "ოქრო"})}
 ROWS = [["rates", "new"], ["list", "digest"], ["news", "lang"], ["help"]]
 LABELS = {TEXT["btn_" + a][lang]: a for row in ROWS for a in row for lang in LANGS}
@@ -68,7 +69,7 @@ def rates(provider, lang: str) -> Reply:
 
 def pick_symbol(lang: str) -> Reply:
     b = [(name(s, lang), "a:" + s) for s in QUICK]
-    return Reply(t(lang, "pick_symbol"), [b[:2], b[2:], [(t(lang, "btn_other"), "a:?")]])
+    return Reply(t(lang, "pick_symbol"), [b[:3], b[3:], [(t(lang, "btn_other"), "a:?")]])
 
 
 def pick_kind(provider, symbol: str, lang: str) -> Reply:

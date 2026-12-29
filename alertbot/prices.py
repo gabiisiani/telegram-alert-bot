@@ -131,11 +131,11 @@ class AlpacaProvider:
 
 
 class NBGProvider:
-    """Official lari rates from the National Bank of Georgia. Answers USD/GEL and EUR/GEL (with the change
+    """Official lari rates from the National Bank of Georgia. Answers USD/GEL, EUR/GEL and GBP/GEL (with the change
     since the previous official rate, so move alerts work), plus GEL=X (USD→GEL) and GBPUSD=X for conversions."""
 
     URL = "https://nbg.gov.ge/gw/api/ct/monetarypolicy/currencies/en/json/"
-    PAIRS = {"USD/GEL": "USD", "EUR/GEL": "EUR"}
+    PAIRS = {"USD/GEL": "USD", "EUR/GEL": "EUR", "GBP/GEL": "GBP"}
 
     def quotes(self, symbols: list[str]) -> dict[str, Quote]:
         wanted = [s for s in symbols if s in ("GEL=X", "GBPUSD=X") or s in self.PAIRS]

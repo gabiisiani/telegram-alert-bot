@@ -25,10 +25,12 @@ ALIASES = {
     # Lari exchange rates (National Bank of Georgia official rate)
     "დოლარი": "USD/GEL", "dollar": "USD/GEL", "usd": "USD/GEL", "usdgel": "USD/GEL", "usd/gel": "USD/GEL",
     "ევრო": "EUR/GEL", "euro": "EUR/GEL", "eur": "EUR/GEL", "eurgel": "EUR/GEL", "eur/gel": "EUR/GEL",
+    "ფუნტი": "GBP/GEL", "ფუნტი სტერლინგი": "GBP/GEL", "pound": "GBP/GEL", "gbp": "GBP/GEL",
+    "gbpgel": "GBP/GEL", "gbp/gel": "GBP/GEL", "sterling": "GBP/GEL",
 }
 USD_PRICED = {"GC=F", "SI=F"}                               # gold and silver futures, in dollars
 # Lari per one unit of the currency. Rates are published to 4 decimals, so they are shown that way.
-LARI_PAIRS = {"USD/GEL": ("USD", "დოლარი"), "EUR/GEL": ("EUR", "ევრო")}
+LARI_PAIRS = {"USD/GEL": ("USD", "დოლარი"), "EUR/GEL": ("EUR", "ევრო"), "GBP/GEL": ("GBP", "ფუნტი")}
 
 TEXT = {
     "help": {

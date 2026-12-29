@@ -858,3 +858,14 @@ def test_news_add_several_with_commas():
     assert "nvidia, bitcoin, gold" in r.text
     r = add_news_topics(st, "1", "gold, lockheed martin", "en")
     assert "lockheed martin" in r.text and "Already watching: gold" in r.text
+
+
+def test_nbg_gives_pound_in_lari(monkeypatch):
+    from alertbot import prices
+    monkeypatch.setattr(prices, "_get", lambda url, **kw: [{"currencies": [
+        {"code": "USD", "quantity": 1, "rate": 2.70, "diff": 0.01},
+        {"code": "GBP", "quantity": 1, "rate": 3.45, "diff": -0.02}]}])
+    q = prices.NBGProvider().quotes(["GBP/GEL"])
+    assert q["GBP/GEL"].price == 3.45 and round(q["GBP/GEL"].prev_close, 2) == 3.47
+    from alertbot.i18n import resolve, ALIASES
+    assert ALIASES["ფუნტი"] == "GBP/GEL" and ALIASES["pound"] == "GBP/GEL"
