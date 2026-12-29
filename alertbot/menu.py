@@ -157,8 +157,8 @@ def typed(store, provider, chat_id: str, text: str, lang: str) -> Reply | None:
 
     if pending == "news":
         store.set_pending(chat_id, None)
-        added = store.add_news(chat_id, text)
-        return Reply(t(lang, "news_added" if added else "news_dup", kw=text))
+        from .commands import add_news_topics
+        return add_news_topics(store, chat_id, text, lang)
 
     if pending == "sym":
         if not _known(provider, text):

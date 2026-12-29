@@ -250,8 +250,7 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
     if cmd == "news":
         sub = args[0].lower()
         if sub == "add" and len(args) > 1:
-            kw = " ".join(args[1:])
-            return Reply(t(lang, "news_added" if store.add_news(chat_id, kw) else "news_dup", kw=kw))
+            return add_news_topics(store, chat_id, " ".join(args[1:]), lang)
         if sub == "remove" and len(args) > 1:
             if args[1].lstrip("#").isdigit():
                 n = int(args[1].lstrip("#"))
@@ -268,6 +267,24 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
         return Reply(t(lang, "news_head") + "\n" + "\n".join(f"#{r['id']} {r['keyword']}" for r in rows))
 
     return Reply(t(lang, "unknown"))
+
+
+def add_news_topics(store, chat_id: str, text: str, lang: str) -> Reply:
+    """/news add nvidia, bitcoin, gold: commas (or new lines) add several topics at once."""
+    import re as _re
+    kws = [k.strip() for k in _re.split(r"[,;\n،]+", text) if k.strip()]
+    if len(kws) <= 1:
+        kw = kws[0] if kws else text.strip()
+        return Reply(t(lang, "news_added" if store.add_news(chat_id, kw) else "news_dup", kw=kw))
+    added, dup = [], []
+    for kw in kws:
+        (added if store.add_news(chat_id, kw) else dup).append(kw)
+    lines = []
+    if added:
+        lines.append(t(lang, "news_added_many", kws=", ".join(added)))
+    if dup:
+        lines.append(t(lang, "news_dup_many", kws=", ".join(dup)))
+    return Reply("\n".join(lines))
 
 
 def _news_now(topic: str, lang: str, fetch_fn=None) -> Reply:

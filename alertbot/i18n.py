@@ -52,6 +52,7 @@ Add the word repeat at the end to keep the alert after it fires.
 
 News alerts
 /news add Nvidia – new headlines on any topic, sent to you automatically
+/news add nvidia, bitcoin, gold – several at once, separated by commas
 /news add bm.ge – every new headline from Business Media Georgia
 /news oil – the latest headlines on any topic, right now: oil, Fed, Tesla, gold, elections…
 /news list · /news remove 2
@@ -87,6 +88,7 @@ News alerts
 
 სიახლეები
 /news add Nvidia – ახალი სტატიები ნებისმიერ თემაზე, ავტომატურად
+/news add nvidia, bitcoin, ოქრო – რამდენიმე ერთად, მძიმით გამოყოფილი
 /news add bm.ge – ყველა ახალი სტატია BM.ge-დან
 /news ნავთობი – ბოლო სიახლეები ნებისმიერ თემაზე, ახლავე: ნავთობი, Fed, Tesla, ოქრო, არჩევნები…
 /news list · /news remove 2
@@ -118,6 +120,8 @@ News alerts
     "no_price": {"en": "No price for {sym}.", "ka": "{sym}-ის ფასი ვერ ვიპოვე."},
     "today": {"en": " ({pct:+.2f}% today)", "ka": " ({pct:+.2f}% დღეს)"},
     "news_added": {"en": "📰 Watching news for “{kw}”.", "ka": "📰 ახლა თვალს ვადევნებ სიახლეებს თემაზე „{kw}“."},
+    "news_added_many": {"en": "📰 Watching news for: {kws}", "ka": "📰 ახლა თვალს ვადევნებ სიახლეებს თემებზე: {kws}"},
+    "news_dup_many": {"en": "Already watching: {kws}", "ka": "უკვე თვალს ვადევნებ: {kws}"},
     "news_dup": {"en": "Already watching “{kw}”.", "ka": "თემას „{kw}“ უკვე ვადევნებ თვალს."},
     "news_removed": {"en": "🗑 Removed.", "ka": "🗑 წაიშალა."},
     "news_missing": {"en": "No keyword #{n}.", "ka": "საკვანძო სიტყვა #{n} ვერ მოიძებნა."},

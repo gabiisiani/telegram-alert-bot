@@ -847,3 +847,14 @@ def test_news_newest_first_and_fresh_only():
     r = commands._news_now("anthropic", "en", lambda q, lang, n: [
         {"title": "Anthropic falls - Reuters", "link": "https://x", "source": "Reuters", "published": None}])
     assert "1. Anthropic falls — Reuters" in r.text
+
+
+def test_news_add_several_with_commas():
+    from alertbot.store import Store
+    from alertbot.commands import add_news_topics
+    st = Store(":memory:")
+    r = add_news_topics(st, "1", "nvidia, bitcoin ,gold", "en")
+    assert [x["keyword"] for x in st.news("1")] == ["nvidia", "bitcoin", "gold"]
+    assert "nvidia, bitcoin, gold" in r.text
+    r = add_news_topics(st, "1", "gold, lockheed martin", "en")
+    assert "lockheed martin" in r.text and "Already watching: gold" in r.text
