@@ -51,6 +51,7 @@ Add the word repeat at the end to keep the alert after it fires.
 /remove 3 – remove alert number 3
 /price NVDA – current price
 /price dollar · /price euro – lari rate (National Bank of Georgia)
+50 eur · 50 lari to euro · /convert 100 usd gbp – currency calculator (dollar, euro, pound, lari)
 
 News alerts
 /news add Nvidia – new headlines on any topic, sent to you automatically
@@ -84,6 +85,7 @@ News alerts
 
 ლარის კურსი (ეროვნული ბანკი)
 /price დოლარი · /price ევრო
+50 ევრო · 50 ლარი ევროში · 100 დოლარი ფუნტში – ვალუტის კალკულატორი (დოლარი, ევრო, ფუნტი, ლარი)
 /add დოლარი ზემოთ 2.80 – შეგატყობინებ, როგორც კი დოლარი 2.80 ₾-ს გადააჭარბებს
 
 სახელებითაც შეგიძლია: /price მაიკროსოფტი · /price ოქრო · /price საქართველოს ბანკი
@@ -122,6 +124,10 @@ News alerts
     "no_price": {"en": "No price for {sym}.", "ka": "{sym}-ის ფასი ვერ ვიპოვე."},
     "today": {"en": " ({pct:+.2f}% today)", "ka": " ({pct:+.2f}% დღეს)"},
     "news_added": {"en": "📰 Watching news for “{kw}”.", "ka": "📰 ახლა თვალს ვადევნებ სიახლეებს თემაზე „{kw}“."},
+    "convert_format": {"en": "Type an amount and a currency, e.g.\n50 eur\n50 lari to euro\n100 usd to gbp",
+                       "ka": "დაწერე თანხა და ვალუტა, მაგალითად:\n50 ევრო\n50 ლარი ევროში\n100 დოლარი ფუნტში"},
+    "convert_note": {"en": "Official rate, National Bank of Georgia: {rates}",
+                     "ka": "ოფიციალური კურსი, საქართველოს ეროვნული ბანკი: {rates}"},
     "news_added_many": {"en": "📰 Watching news for: {kws}", "ka": "📰 ახლა თვალს ვადევნებ სიახლეებს თემებზე: {kws}"},
     "news_dup_many": {"en": "Already watching: {kws}", "ka": "უკვე თვალს ვადევნებ: {kws}"},
     "news_dup": {"en": "Already watching “{kw}”.", "ka": "თემას „{kw}“ უკვე ვადევნებ თვალს."},

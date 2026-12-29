@@ -869,3 +869,17 @@ def test_nbg_gives_pound_in_lari(monkeypatch):
     assert q["GBP/GEL"].price == 3.45 and round(q["GBP/GEL"].prev_close, 2) == 3.47
     from alertbot.i18n import resolve, ALIASES
     assert ALIASES["ფუნტი"] == "GBP/GEL" and ALIASES["pound"] == "GBP/GEL"
+
+
+def test_convert_currencies_in_lari():
+    from alertbot.store import Store
+    from alertbot.commands import handle
+    p = FakeProvider({"USD/GEL": Quote(2.70), "EUR/GEL": Quote(3.00), "GBP/GEL": Quote(3.50)})
+    st = Store(":memory:")
+    assert "50.00 € = 150.00 ₾" in handle(st, p, "1", "/convert 50 eur").text
+    assert "100.00 ₾ = 33.33 €" in handle(st, p, "1", "100 lari to euro").text
+    assert "$100.00 = £77.14" in handle(st, p, "1", "100 დოლარი ფუნტში").text
+    r = handle(st, p, "1", "270 ₾").text                    # lari alone: all three
+    assert "$100.00" in r and "90.00 €" in r and "£77.14" in r
+    assert handle(st, p, "1", "hello there") is None         # ordinary text stays silent
+    assert "50 eur" in handle(st, p, "1", "/convert").text   # no amount: show how

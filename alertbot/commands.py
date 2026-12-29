@@ -15,6 +15,7 @@ MENU = [
     ("price", "Current price, e.g. /price BTC-USD"),
     ("news", "Keyword news alerts: /news add Tesla"),
     ("digest", "Morning summary: /digest on"),
+    ("convert", "Currency calculator: /convert 50 eur"),
     ("whatif", "Time machine: /whatif bitcoin 2022 500"),
     ("feedback", "Tell the developer what to add"),
     ("lang", "Language: /lang ka · /lang en"),
@@ -30,6 +31,7 @@ MENU_KA = [
     ("price", "მიმდინარე ფასი ან კურსი"),
     ("news", "სიახლეები თემის მიხედვით"),
     ("digest", "დილის მიმოხილვა"),
+    ("convert", "ვალუტის კალკულატორი: 50 ევრო"),
     ("whatif", "დროის მანქანა: წარსულის სიმულაცია"),
     ("feedback", "მომწერე, რა დავამატო"),
     ("lang", "ენა / Language"),
@@ -78,6 +80,7 @@ COMMAND_ALIASES = {
     "ენა": "lang", "ena": "lang",
     "მიმოხილვა": "digest", "mimokhilva": "digest",
     "დროისმანქანა": "whatif",
+    "გადაყვანა": "convert", "გადაცვლა": "convert", "kalkulatori": "convert", "კალკულატორი": "convert",
     "აზრი": "feedback", "uku": "feedback",
     "დახმარება": "help", "dakhmareba": "help",
     "მენიუ": "menu", "meniu": "menu",
@@ -118,7 +121,10 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
     cmd, args = parse(text)
     lang = store.lang(chat_id) or default_lang
     if not cmd:
-        return menu.typed(store, provider, chat_id, text, lang)
+        reply = menu.typed(store, provider, chat_id, text, lang)
+        if reply is None and not str(chat_id).startswith("-"):     # "50 eur" typed on its own: convert it
+            reply = _convert(provider, text, lang, quiet=True)
+        return reply
     store.set_pending(chat_id, None)                        # a command ends any half-finished button step
 
     if cmd == "start" and not str(chat_id).startswith("-") and not store.lang_chosen(chat_id):
@@ -207,6 +213,9 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
         n = int(args[0].lstrip("#"))
         return Reply(t(lang, "removed" if store.remove_alert(chat_id, n) else "not_found", n=n))
 
+    if cmd == "convert":
+        return _convert(provider, " ".join(args), lang) if args else Reply(t(lang, "convert_format"))
+
     if cmd == "whatif":
         from . import whatif
         from .i18n import ALIASES
@@ -267,6 +276,15 @@ def handle(store, provider, chat_id: str, text: str, default_lang: str = "en",
         return Reply(t(lang, "news_head") + "\n" + "\n".join(f"#{r['id']} {r['keyword']}" for r in rows))
 
     return Reply(t(lang, "unknown"))
+
+
+def _convert(provider, text: str, lang: str, quiet: bool = False) -> Reply | None:
+    from . import convert
+    parsed = convert.parse(text)
+    if not parsed:
+        return None if quiet else Reply(t(lang, "convert_format"))
+    answer = convert.run(provider, *parsed, lang)
+    return Reply(answer or t(lang, "rates_down"))
 
 
 def add_news_topics(store, chat_id: str, text: str, lang: str) -> Reply:

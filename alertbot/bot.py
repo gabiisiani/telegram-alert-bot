@@ -16,7 +16,7 @@ log = logging.getLogger("alertbot")
 
 GROUP_KINDS = ("group", "supergroup")
 # In groups anyone may read; changing alerts or settings is for admins
-READ_ONLY = {"price", "list", "count", "help", "start", "menu", "id", "stats", "whatif", "feedback"}
+READ_ONLY = {"price", "convert", "list", "count", "help", "start", "menu", "id", "stats", "whatif", "feedback"}
 
 
 def _is_admin(tg, chat: dict, user: dict) -> bool:
